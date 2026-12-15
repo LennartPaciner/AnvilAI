@@ -1,0 +1,10 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+
+# Modelle und Engines gehören nie ins Repo
+*.gguf
+*.safetensors
+/engines/

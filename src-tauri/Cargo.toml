@@ -1,0 +1,29 @@
+[package]
+name = "anvilai"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "anvilai_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+futures-util = "0.3.34"
+getrandom = "0.4.4"
+nvml-wrapper = "0.13.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sysinfo = "0.40.5"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["time", "sync", "macros", "rt"] }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security", "Win32_NetworkManagement_WindowsFirewall", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Variant", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

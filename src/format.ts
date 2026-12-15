@@ -1,0 +1,16 @@
+const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+
+/** Speicher in GB zu 1024³ Byte, so wie Windows und Modellseiten ihn angeben. */
+export function bytes(n: number): string {
+  if (n >= 1024 ** 3) return `${number.format(n / 1024 ** 3)} GB`;
+  if (n >= 1024 ** 2) return `${number.format(n / 1024 ** 2)} MB`;
+  return `${number.format(n / 1024)} KB`;
+}
+
+export function count(n: number): string {
+  if (n >= 1e9) return `${number.format(n / 1e9)} Mrd.`;
+  if (n >= 1e6) return `${number.format(n / 1e6)} Mio.`;
+  return number.format(n);
+}
+
+export const decimal = (n: number) => number.format(n);

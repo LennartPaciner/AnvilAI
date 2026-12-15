@@ -1,6 +1,6 @@
 # AnvilAI: Plan und TODO
 
-Stand: 15.12.2026. Planungsphase, noch kein Code.
+Stand: 15.12.2026. Version 0.1.0: Grundgerüst, Modelle einlesen, Textmodelle laden und testen. Details zum Aufbau in [DESIGN.md](DESIGN.md).
 
 ## 1. Ziel
 
@@ -85,63 +85,75 @@ Die nächste Phase beginnt erst, wenn das Kriterium der vorherigen erfüllt ist.
 
 ### Phase 0: Machbarkeit
 
-Engines von Hand testen, noch ohne App.
+Engines testen. `llama-server` wurde zusammen mit dem Grundgerüst aus Phase 1 und 2 geprüft, `sd-server` steht noch aus.
 
 - [ ] Testmodelle bereitlegen (User): pro Feature mindestens zwei verschiedene Modellarten. Sie dienen nur zum Testen.
 - [ ] Prüfen, welche Modellarten, Parameter und Modellteile die Engines selbst melden und was in Vorlagen gehört
 - [ ] Prüfen, wie stark sich Aufruf und API zwischen Engine-Versionen unterscheiden
 - [ ] Verfügbare Windows-Builds beider Engines prüfen (CUDA, Vulkan, CPU) und Versionen zum Mitliefern festlegen
-- [ ] `llama-server`: Streaming, Health-Status und Abbruch beim Trennen der Verbindung testen
+- [x] `llama-server`: Streaming, Health-Status und Abbruch beim Trennen der Verbindung testen
 - [ ] `sd-server`: Bild erzeugen, Fortschritt und Vorschau abfragen, laufenden Job abbrechen
 - [ ] `sd-server`: Video erzeugen und Ausgabeformat wählen, das WebView2 abspielt
 - [ ] `sd-server`: Authentifizierung, Modellwechsel zur Laufzeit und Flags für Modellteile klären
-- [ ] Prüfen, wie gut sich der Speicherbedarf vor dem Laden schätzen lässt
-- [ ] Prüfen, ob der Speicher nach dem Beenden einer Engine vollständig frei wird
+- [x] Speicherschätzung für Textmodelle prüfen: Kontextspeicher traf bei Qwen3.5 9B und Gemma 4 12B genau
+- [ ] Speicherschätzung für Bild- und Videomodelle prüfen
+- [x] Prüfen, ob der Speicher nach dem Beenden von `llama-server` frei wird
+- [ ] Dasselbe für `sd-server` prüfen
 - [ ] Ergebnisse hier eintragen und den Plan bei Bedarf anpassen
 
 **Fertig, wenn:** jede Annahme belegt oder der Plan angepasst ist.
 
 ### Phase 1: Fundament
 
-- [ ] Node.js und Rust installieren, MSVC Build Tools prüfen und bei Bedarf installieren
-- [ ] Tauri-Projekt mit React und TypeScript anlegen
-- [ ] Formatierung, Linting und Tests für Rust und TypeScript einrichten
-- [ ] UI-Rahmen: Navigation, Arbeitsbereich, Parameterleiste, Statusleiste
-- [ ] Designsystem mit hellem und dunklem Design, lokale Schriften und Icons
-- [ ] Übersetzbare UI-Texte einrichten
-- [ ] Datenordner, SQLite und Migrationen
-- [ ] Einstellungen speichern und laden
-- [ ] Lokale Logdateien mit Größenbegrenzung
-- [ ] Einheitliches Fehlerformat zwischen Rust und UI
-- [ ] Strikte CSP und minimale Tauri-Berechtigungen
+- [x] Node.js und Rust installieren, MSVC Build Tools prüfen und bei Bedarf installieren
+- [x] Tauri-Projekt mit React und TypeScript anlegen
+- [x] Formatierung, Linting und Tests für Rust und TypeScript einrichten
+- [x] UI-Rahmen: Navigation, Arbeitsbereich, Parameterleiste, Statusleiste
+- [x] Designsystem mit hellem und dunklem Design, lokale Schriften und Icons
+- [x] Übersetzbare UI-Texte einrichten
+- [x] Datenordner, SQLite und Migrationen
+- [x] Einstellungen speichern und laden
+- [x] Engine-Protokoll als Datei, pro Start neu
+- [ ] Eigenes App-Protokoll mit Größenbegrenzung
+- [x] Einheitliches Fehlerformat zwischen Rust und UI
+- [x] Strikte CSP und minimale Tauri-Berechtigungen
+- [x] Netzsperre für Oberfläche, WebView2 und Engine, mit Netzwerkprotokoll geprüft
+- [x] Optionale Firewall-Sperre für App und Engines
+- [ ] Firewall-Sperre einmal mit Administratorrechten ein- und ausschalten
 
 **Fertig, wenn:** Einstellungen einen Neustart überstehen.
 
 ### Phase 2: Modelle und Engines
 
-- [ ] Modellordner hinzufügen, scannen und entfernen
-- [ ] Metadaten aus GGUF und safetensors lesen, Typ und Fähigkeiten vorschlagen
-- [ ] Unbekannte Modelle als solche anzeigen und manuelles Profil ermöglichen
-- [ ] Vorlagen für Modellarten als Datendateien, vom User erweiterbar
-- [ ] Hardware analysieren, als Profil speichern und bei Änderungen aktualisieren
-- [ ] Vorschläge beim ersten Laden: Ablauf und Anzeige festlegen, dann aus Modell, Vorlagen, Engine und Hardware ableiten
-- [ ] Vorschläge auf Wunsch neu berechnen, z. B. nach einem Hardwarewechsel, ohne eigene Werte ungefragt zu überschreiben
-- [ ] Modellprofile anlegen, bearbeiten und löschen (nur das Profil, nie die Dateien)
-- [ ] Fehlende oder verschobene Modelldateien erkennen und verständlich melden
-- [ ] Adapter-Schnittstelle mit Fähigkeiten, Parameterbeschreibung und Modellteilen festlegen, dazu eine simulierte Engine für Tests
-- [ ] Engine-Manager: Start, Health-Prüfung, Stopp, Logs, zufälliger Port
-- [ ] Job Object einbauen, damit keine Engine übrig bleibt
-- [ ] Adapter für `llama-server` und `sd-server`
-- [ ] Eigene Engine-Versionen einbinden: Version prüfen, vor Ausführung fremder Programme warnen, zurückwechseln
-- [ ] Ressourcensperre und Modellwechsel, Parallelhalten als Option
-- [ ] Hardware und Speicherbelegung anzeigen, anhand des Hardwareprofils passenden Engine-Build wählen
-- [ ] Modellseite in der UI mit Ladezustand und Fehlern
+- [x] Modellordner hinzufügen, scannen und entfernen
+- [x] Metadaten aus GGUF und safetensors lesen, Typ und Fähigkeiten vorschlagen
+- [x] Unbekannte Modelle als solche anzeigen und manuelles Profil ermöglichen
+- [x] Vorlagen für Modellarten als Datendateien, vom User erweiterbar
+- [x] Hardware analysieren, als Profil speichern und bei Änderungen aktualisieren
+- [x] Vorschläge beim ersten Laden: Ablauf und Anzeige festlegen, dann aus Modell, Vorlagen, Engine und Hardware ableiten
+- [x] Vorschläge auf Wunsch neu berechnen, z. B. nach einem Hardwarewechsel, ohne eigene Werte ungefragt zu überschreiben
+- [x] Art und Parameter pro Modell bearbeiten, Einträge entfernen (nie die Dateien)
+- [ ] Modellteile wie VAE und Text-Encoder fest zuordnen, mehrere Profile pro Modell
+- [x] Fehlende oder verschobene Modelldateien erkennen und verständlich melden
+- [x] Adapter-Schnittstelle mit Fähigkeiten und Parameterbeschreibung
+- [ ] Modellteile in der Adapter-Schnittstelle, zusammen mit `sd-server`
+- [ ] Simulierte Engine für Tests
+- [x] Engine-Manager: Start, Health-Prüfung, Stopp, Logs, zufälliger Port
+- [x] Job Object einbauen, damit keine Engine übrig bleibt
+- [x] Adapter für `llama-server`
+- [ ] Adapter für `sd-server`
+- [x] Eigene Engine-Versionen einbinden: Version prüfen, vor Ausführung fremder Programme warnen, zurückwechseln
+- [x] Modellwechsel, es läuft immer nur eine Engine
+- [ ] Gemeinsame Sperre für Chat und Jobs, Parallelhalten als Option
+- [x] Hardware und Speicherbelegung anzeigen
+- [ ] Anhand des Hardwareprofils passenden Engine-Build wählen
+- [x] Modellseite in der UI mit Ladezustand und Fehlern
 
 **Fertig, wenn:** Laden und Entladen funktioniert, nach hartem Beenden der App kein Engine-Prozess übrig bleibt und ein der App unbekanntes Modell per manuellem Profil geladen werden kann, sofern die Engine es unterstützt.
 
 ### Phase 3: Text
 
-- [ ] Chat mit Streaming und Stopp
+- [x] Chat mit Streaming und Stopp (als Testchat, noch ohne Speicherung)
 - [ ] Markdown und Codeblöcke sicher darstellen
 - [ ] Chats speichern, umbenennen, suchen und löschen
 - [ ] Antwort neu erzeugen, Nachricht bearbeiten
@@ -178,6 +190,7 @@ Engines von Hand testen, noch ohne App.
 - [ ] Lizenzhinweise aller mitgelieferten Komponenten
 - [ ] Datenordner verlegen, sichern und wiederherstellen
 - [ ] Update und Deinstallation testen, Nutzerdaten bleiben erhalten
+- [ ] Firewall-Regeln bei der Deinstallation entfernen
 - [ ] Fehlermeldungen und ersten Start verständlich machen
 
 **Fertig, wenn:** Installation und Nutzung auf einem PC ohne Netz klappen.
@@ -196,11 +209,11 @@ Engines von Hand testen, noch ohne App.
 |---|---|---|
 | `sd-server`-API | Kann sich laut Projekt häufig ändern | Getestete Version mitliefern, Zugriff nur im Adapter, Version beim Start prüfen |
 | `sd-server`-Zugriff | Authentifizierung noch nicht belegt | Phase 0 |
-| Abbruch | Verhalten bei laufenden Anfragen nicht vollständig belegt | Phase 0 |
+| Abbruch | Bei `llama-server` belegt: Verbindung trennen genügt. Bei `sd-server` noch offen | Phase 0 |
 | Modellvielfalt | Nicht jedes Modell läuft in den mitgelieferten Engines | Engine-Version austauschen, sonst weiterer Adapter |
 | Neuere Engines | Eine selbst eingebundene Version kann mit dem Adapter brechen | Verständliche Meldung, Rückkehr zur mitgelieferten Version |
 | Modellerkennung | Dateien verraten nicht immer Typ und fehlende Teile | Profile manuell korrigierbar |
-| Modellvorschläge | Wie werden sie angezeigt, welche Parameter hängen von der Hardware ab und wie genau ist die Speicherschätzung? | Nach Phase 0, vor der Umsetzung in Phase 2 |
+| Modellvorschläge | Erste Version schlägt Kontextlänge und GPU-Schichten vor. Bei Textmodellen im VRAM stimmt die Schätzung. Offen: Modelle, die teilweise im RAM laufen, sowie Bild und Video | Mit passenden Testmodellen vergleichen |
 | Installergröße | GPU-Laufzeiten können groß werden | Phase 0 messen, in Phase 6 entscheiden |
 
 ## 5. Später

@@ -1,0 +1,30 @@
+[
+  { "label": "LoRA", "kind": "component", "role": "lora", "match": { "tensors": [".lora_A."] } },
+  { "label": "LoRA", "kind": "component", "role": "lora", "match": { "tensors": ["lora_down."] } },
+  { "label": "LoRA", "kind": "component", "role": "lora", "match": { "tensors": [".lora_a"] } },
+  { "label": "Bildverständnis-Teil (mmproj)", "kind": "component", "role": "vision_projector", "match": { "architecture": ["clip"] } },
+  { "label": "Text-Encoder (T5)", "kind": "component", "role": "text_encoder", "match": { "architecture": ["t5encoder"] } },
+  { "label": "Embedding-Modell", "kind": "component", "role": "embedding", "match": { "metadata": ["{arch}.pooling_type", "tokenizer.ggml.tokens"] } },
+  { "label": "Sprachmodell", "kind": "text", "match": { "metadata": ["{arch}.block_count", "{arch}.context_length", "tokenizer.ggml.tokens"] } },
+
+  { "label": "Videomodell (Wan-Bauart)", "kind": "video", "needs": ["vae", "text_encoder"], "match": { "architecture": ["wan"] } },
+  { "label": "Videomodell (LTX-Bauart)", "kind": "video", "needs": ["vae", "text_encoder"], "match": { "architecture": ["ltxv"] } },
+  { "label": "Videomodell (Hunyuan-Bauart)", "kind": "video", "needs": ["vae", "text_encoder"], "match": { "architecture": ["hyvid"] } },
+  { "label": "Videomodell (Wan-Bauart)", "kind": "video", "needs": ["vae", "text_encoder"], "match": { "tensors": ["head.modulation", "patch_embedding.", "text_embedding."] } },
+  { "label": "Videomodell (LTX-Bauart)", "kind": "video", "needs": ["vae", "text_encoder"], "match": { "tensors": ["patchify_proj.", "transformer_blocks."] } },
+  { "label": "Videomodell (Hunyuan-Bauart)", "kind": "video", "needs": ["vae", "text_encoder"], "match": { "tensors": ["double_blocks.", "individual_token_refiner"] } },
+
+  { "label": "Bildmodell (UNet)", "kind": "image", "needs": ["vae", "text_encoder"], "match": { "tensors": ["input_blocks.", "output_blocks."] } },
+  { "label": "Bildmodell (UNet)", "kind": "image", "needs": ["vae", "text_encoder"], "match": { "architecture": ["sd1", "sdxl"] } },
+  { "label": "Bildmodell (MMDiT)", "kind": "image", "needs": ["vae", "text_encoder"], "match": { "tensors": ["joint_blocks."] } },
+  { "label": "Bildmodell (Flux-Bauart)", "kind": "image", "needs": ["vae", "text_encoder"], "match": { "tensors": ["double_blocks.", "img_attn"], "without_tensors": ["individual_token_refiner"] } },
+  { "label": "Bildmodell (Qwen-Bauart)", "kind": "image", "needs": ["vae", "text_encoder"], "match": { "tensors": ["transformer_blocks.", "img_mlp.", "txt_norm."] } },
+  { "label": "Bildmodell (Lumina-Bauart)", "kind": "image", "needs": ["vae", "text_encoder"], "match": { "tensors": ["noise_refiner.", "context_refiner.", "cap_embedder."] } },
+  { "label": "Bildmodell", "kind": "image", "needs": ["vae", "text_encoder"], "match": { "architecture": ["flux", "sd3", "qwen_image", "lumina2", "z_image", "chroma"] } },
+
+  { "label": "Text-Encoder (T5)", "kind": "component", "role": "text_encoder", "match": { "tensors": ["encoder.block.0.layer.0.SelfAttention."] } },
+  { "label": "Text-Encoder (CLIP)", "kind": "component", "role": "text_encoder", "match": { "tensors": ["text_model.encoder.layers."] } },
+  { "label": "VAE", "kind": "component", "role": "vae", "match": { "tensors": ["decoder.conv_in."] } },
+  { "label": "VAE (Video-Bauart)", "kind": "component", "role": "vae", "match": { "tensors": ["decoder.middle.", "decoder.upsamples."] } },
+  { "label": "Sprachmodell (Originalformat)", "kind": "text", "match": { "tensors": ["model.layers.0.self_attn.", "embed_tokens."] } }
+]
