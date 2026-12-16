@@ -152,9 +152,8 @@ export const GUIDE: GuideTopic[] = [
         title: "Was ist das?",
         text: [
           "Ein Bildmodell erzeugt aus einer Beschreibung ein neues Bild. Viele können auch vorhandene Bilder verändern.",
-          "AnvilAI kann Bildmodelle schon einlesen und erkennen, aber noch keine Bilder erzeugen. Bis dahin eignet sich z. B. ComfyUI.",
+          "Das geht auf der Seite „Bild“. Als Referenzbild gibst du dort ein vorhandenes Bild vor und wählst, was übernommen wird.",
         ],
-        links: [{ label: "ComfyUI", url: "https://www.comfy.org" }],
       },
       {
         title: "Wie geht das?",
@@ -162,11 +161,24 @@ export const GUIDE: GuideTopic[] = [
           "Die meisten Bildmodelle starten mit Rauschen und entfernen es Schritt für Schritt, bis ein Bild zum Prompt entsteht.",
         ],
         list: [
-          "Meist brauchst du drei Teile: Bildmodell, Text-Encoder und VAE. Nimm die Teile, die beim Modell genannt sind.",
+          "Meist brauchst du drei Teile: Bildmodell, Text-Encoder und VAE. Auf der Seite „Bild“ steht, welche genau. Als Text-Encoder dient oft ein kleines Textmodell. Bei Stable Diffusion und SDXL steckt meist alles in einer Datei.",
           "Motiv, Umgebung, Licht, Bildausschnitt und Stil beschreiben.",
           "Schritte: mehr kosten Zeit und helfen nur bis zu einem Punkt. Turbo-Modelle brauchen oft nur 4 bis 8.",
           "Seed: der Startwert. Gleicher Seed und gleiche Einstellungen ergeben wieder nahezu dasselbe Bild.",
           "Mit kleiner Auflösung testen, erst das gute Ergebnis groß erzeugen.",
+        ],
+      },
+      {
+        title: "Was bringt ein Referenzbild?",
+        text: [
+          "Der Prompt kommt immer dazu. Die Seite „Bild“ zeigt nur, was dein Modell kann. Was noch fehlt, steht beim Modell auf der Seite „Modelle“.",
+        ],
+        list: [
+          "Aufbau: Das neue Bild übernimmt Aufteilung und Farben. Geht mit fast jedem Modell.",
+          "Stil: Nur der Look wird übernommen, zum Beispiel Aquarell. Krea 2 braucht dafür eine Style-LoRA und eine mmproj-Datei.",
+          "Person: Dieselbe Person in einer neuen Szene. Krea 2 braucht dafür eine Identity-LoRA der Version 1 und die mmproj-Datei.",
+          "Vorlage: Das Modell sieht sich mehrere Bilder an, und du beschreibst, was damit geschehen soll. Das können zum Beispiel Flux.2 und Qwen-Image-Edit.",
+          "mmproj: eine kleine Zusatzdatei, mit der ein Textmodell Bilder versteht. Sie muss zum Text-Encoder passen.",
         ],
       },
     ],

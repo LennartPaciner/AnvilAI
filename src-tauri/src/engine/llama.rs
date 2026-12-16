@@ -49,6 +49,7 @@ impl Adapter for Llama {
         let number = |key, scope, min, max, step, expert| Param {
             key,
             scope,
+            kinds: &[],
             number: true,
             min: Some(min),
             max,
@@ -58,6 +59,7 @@ impl Adapter for Llama {
         let text = |key, expert| Param {
             key,
             scope: Scope::Load,
+            kinds: &[],
             number: false,
             min: None,
             max: None,

@@ -22,7 +22,18 @@ export interface Model {
     parameters: number;
     metadata: Record<string, unknown>;
   };
-  detection: { kind: Kind; role: string | null; label: string | null; needs: string[] };
+  detection: {
+    kind: Kind;
+    role: string | null;
+    label: string | null;
+    needs: string[];
+    // Die folgenden Angaben fehlen bei Einträgen aus älteren Fassungen.
+    family?: string | null;
+    /** Nur bei LoRAs: für Bild- oder Videomodelle. */
+    target?: Kind | null;
+    /** Nur bei LoRAs: `family` der passenden Modelle. */
+    fits?: string[];
+  };
   kind_override: Kind | null;
   kind: Kind;
   params: Values;
@@ -46,13 +57,46 @@ export interface Suggestion {
     context: number | null;
     fit: "gpu" | "mixed" | "ram" | "too_large";
   };
-  parts: { role: string; candidates: { id: number; name: string }[] }[];
+  parts: Part[];
+  inputs: Input[];
   notes: string[];
+}
+
+/** Was aus einem vorgegebenen Bild übernommen wird. */
+export type Mode = "start" | "layout" | "style" | "person" | "template";
+
+/** Eine Art, dem Modell Bilder vorzugeben. */
+export interface Input {
+  mode: Mode;
+  max: number;
+  /** Das Modell kann es und alles Nötige ist da, oder der User will es so. */
+  enabled: boolean;
+  /** Ohne eigene Wahl des Users bliebe es aus. */
+  manual: boolean;
+  parts: Part[];
+}
+
+/** Vorgegebene Bilder eines Auftrags. */
+export interface Reference {
+  mode: Mode;
+  images: string[];
+  /** Nur beim Aufbau. */
+  strength?: number;
+}
+
+export interface Part {
+  role: string;
+  /** Was hier gebraucht wird, z. B. „Qwen3 4B“. Leer, wenn es die App nicht genau weiß. */
+  wants: string[];
+  optional: boolean;
+  candidates: { id: number; name: string }[];
 }
 
 export interface Param {
   key: string;
   scope: "load" | "generate";
+  /** Nur bei diesen Arten anzeigen, leer heißt immer. */
+  kinds: Kind[];
   number: boolean;
   min: number | null;
   max: number | null;
@@ -109,21 +153,27 @@ export interface EngineStatus {
   error: AppError | null;
 }
 
-export interface VideoStatus {
+/** Was die Engine auf Auftrag erstellt. */
+export type MediaKind = "image" | "video";
+
+export interface MediaStatus {
   phase: "idle" | "running" | "done" | "stopped" | "failed";
+  kind: MediaKind;
   model_id: number | null;
   /** Prompt des laufenden oder letzten Auftrags. */
   prompt: string;
+  reference: Reference | null;
   step: number;
   /** 0, solange die Engine noch lädt. */
   steps: number;
   started: number;
+  /** Zuletzt fertig geworden. Bleibt stehen, bis das nächste Ergebnis da ist. */
   file: string | null;
   error: AppError | null;
 }
 
-/** Angaben aus der JSON-Datei neben dem Video. */
-export interface VideoInfo {
+/** Angaben aus der JSON-Datei neben dem Bild oder Video. */
+export interface MediaInfo {
   prompt: string;
   model: string;
   params: Values;
@@ -135,12 +185,15 @@ export interface VideoInfo {
   /** Pfad je Rolle. */
   parts?: Record<string, string>;
   loras?: { path: string; strength: number }[];
+  reference?: Reference | null;
+  /** Startbild in älteren Fassungen. */
   image?: string | null;
 }
 
-export interface Video {
+export interface MediaItem {
   name: string;
-  info: VideoInfo | null;
+  path: string;
+  info: MediaInfo | null;
 }
 
 export interface ChatMessage {

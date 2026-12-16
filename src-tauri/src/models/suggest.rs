@@ -1,7 +1,11 @@
 //! Vorschläge aus Modelldatei und Hardware. Sie sperren nie etwas und
 //! überschreiben keine Werte, die der User selbst gesetzt hat.
 
-use super::{FileInfo, Format, Kind, registry::Model};
+use super::{
+    FileInfo, Format, Kind,
+    detect::{InputRule, Mode},
+    registry::Model,
+};
 use crate::hardware::Memory;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -36,7 +40,26 @@ pub struct Candidate {
 #[derive(Debug, Serialize)]
 pub struct Part {
     pub role: String,
+    /// Was an dieser Stelle gebraucht wird. Leer, wenn die Vorlage nichts Genaues sagt.
+    pub wants: Vec<String>,
+    /// Es geht auch ohne, dann fehlt z. B. der Ton.
+    pub optional: bool,
     pub candidates: Vec<Candidate>,
+}
+
+/// Eine Art, dem Modell Bilder vorzugeben.
+#[derive(Debug, Serialize)]
+pub struct Input {
+    pub mode: Mode,
+    pub max: usize,
+    /// Die Seite bietet es an: Das Modell kann es und alles Nötige ist da, oder der User will es so.
+    pub enabled: bool,
+    /// Ohne Zutun des Users bliebe es aus, auch wenn alles da ist.
+    pub manual: bool,
+    /// Zusätzliche Dateien dafür.
+    pub parts: Vec<Part>,
+    #[serde(skip)]
+    pub script: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -44,6 +67,7 @@ pub struct Suggestion {
     pub params: Map<String, Value>,
     pub estimate: Estimate,
     pub parts: Vec<Part>,
+    pub inputs: Vec<Input>,
     /// Hinweis-Codes, die die UI übersetzt.
     pub notes: Vec<&'static str>,
 }
@@ -104,6 +128,137 @@ fn context_bytes(info: &FileInfo, context: u64) -> Option<u64> {
     Some(total)
 }
 
+const OPTIONAL_PARTS: &[&str] = &["audio_vae"];
+/// Stellen, die ein Modell unbekannter Bauart anbietet, wenn der User die Art selbst wählt.
+const ALL_PARTS: &[&str] = &["vae", "llm", "text_encoder", "clip_l", "clip_g"];
+
+fn parts(model: &Model, all: &[Model]) -> Vec<Part> {
+    let detection = &model.detection;
+    if matches!(model.kind, Kind::Image | Kind::Video) && detection.kind != model.kind {
+        // Hier weiß die App nicht, was passt. Also nichts vorschlagen und nichts verlangen.
+        return ALL_PARTS
+            .iter()
+            .map(|role| Part {
+                role: role.to_string(),
+                wants: vec![],
+                optional: true,
+                candidates: vec![],
+            })
+            .collect();
+    }
+    detection
+        .needs
+        .iter()
+        .map(|role| {
+            let wants = detection.wants.get(role).cloned().unwrap_or_default();
+            part(role, wants, OPTIONAL_PARTS.contains(&role.as_str()), all)
+        })
+        .collect()
+}
+
+fn part(role: &str, wants: Vec<String>, optional: bool, all: &[Model]) -> Part {
+    let fits = |m: &&Model| {
+        !m.missing
+            && if wants.is_empty() {
+                m.detection.role.as_deref() == Some(role)
+            } else {
+                m.detection
+                    .family
+                    .as_ref()
+                    .is_some_and(|f| wants.contains(f))
+            }
+    };
+    Part {
+        candidates: all
+            .iter()
+            .filter(fits)
+            .map(|m| Candidate {
+                id: m.id,
+                name: m.name.clone(),
+            })
+            .collect(),
+        role: role.to_string(),
+        optional,
+        wants,
+    }
+}
+
+/// Eigene Wahl des Users für eine Stelle, sonst das einzige passende Teil. Bei mehreren
+/// passenden rät die App nicht.
+pub fn chosen(part: &Part, params: &Map<String, Value>) -> Option<i64> {
+    params
+        .get(&format!("part.{}", part.role))
+        .and_then(Value::as_i64)
+        .or(match part.candidates.as_slice() {
+            [only] => Some(only.id),
+            _ => None,
+        })
+}
+
+/// Was jedes Modell dieser Art können könnte. Nennt die Vorlage es nicht, kann der User es
+/// trotzdem einschalten.
+fn general(kind: Kind) -> &'static [Mode] {
+    match kind {
+        Kind::Image => &[Mode::Layout, Mode::Template],
+        Kind::Video => &[Mode::Start],
+        _ => &[],
+    }
+}
+
+fn inputs(model: &Model, parts: &[Part], all: &[Model]) -> Vec<Input> {
+    let known = (model.detection.kind == model.kind)
+        .then(|| model.detection.inputs.clone())
+        .flatten();
+    let mut rules = known.unwrap_or_else(|| {
+        // Kennt die App das Modell nicht genau, bietet sie nur das Übliche an.
+        general(model.kind)
+            .iter()
+            .take(1)
+            .map(|mode| InputRule::new(*mode, false))
+            .collect()
+    });
+    for mode in general(model.kind) {
+        if !rules.iter().any(|r| r.mode == *mode) {
+            rules.push(InputRule::new(*mode, true));
+        }
+    }
+    // Was der Text-Encoder schon enthält, muss nicht als eigene Datei da sein.
+    let encoder = parts
+        .iter()
+        .find(|p| p.role == "llm")
+        .and_then(|p| chosen(p, &model.params))
+        .and_then(|id| all.iter().find(|m| m.id == id));
+    let included = |role: &String| encoder.is_some_and(|m| m.detection.includes.contains(role));
+
+    rules
+        .into_iter()
+        .map(|rule| {
+            let parts: Vec<Part> = rule
+                .needs
+                .iter()
+                .filter(|(role, _)| !included(role))
+                .map(|(role, wants)| part(role, wants.clone(), wants.is_empty(), all))
+                .collect();
+            let complete = parts.iter().all(|p| {
+                p.optional || !p.candidates.is_empty() || chosen(p, &model.params).is_some()
+            });
+            let own = model.params.get(rule.mode.key()).and_then(Value::as_str);
+            Input {
+                mode: rule.mode,
+                max: rule.max,
+                enabled: match own {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => !rule.manual && complete,
+                },
+                manual: rule.manual,
+                parts,
+                script: rule.script,
+            }
+        })
+        .collect()
+}
+
 pub fn suggest(model: &Model, all: &[Model], memory: &Memory) -> Suggestion {
     let mut params = Map::new();
     let mut notes = Vec::new();
@@ -157,25 +312,10 @@ pub fn suggest(model: &Model, all: &[Model], memory: &Memory) -> Suggestion {
         Fit::TooLarge
     };
 
-    let parts = model
-        .detection
-        .needs
-        .iter()
-        .map(|role| Part {
-            role: role.clone(),
-            candidates: all
-                .iter()
-                .filter(|m| !m.missing && m.detection.role.as_ref() == Some(role))
-                .map(|m| Candidate {
-                    id: m.id,
-                    name: m.name.clone(),
-                })
-                .collect(),
-        })
-        .collect();
-
+    let parts = parts(model, all);
     Suggestion {
         params,
+        inputs: inputs(model, &parts, all),
         estimate: Estimate {
             weights: model.size,
             context,
@@ -207,6 +347,13 @@ mod tests {
                 role: None,
                 label: None,
                 needs: vec![],
+                wants: Default::default(),
+                family: None,
+                bundled: false,
+                target: None,
+                fits: vec![],
+                includes: vec![],
+                inputs: None,
                 defaults: Map::new(),
             },
             kind_override: None,
@@ -276,6 +423,96 @@ mod tests {
             .metadata
             .remove("m.attention.sliding_window_pattern");
         assert_eq!(context_bytes(&sliding.info, 32768), Some(full));
+    }
+
+    #[test]
+    fn only_fitting_parts_are_candidates() {
+        let mut image = model(GB, &[]);
+        image.kind = Kind::Image;
+        image.detection.kind = Kind::Image;
+        image.detection.needs = vec!["llm".into(), "vae".into()];
+        image
+            .detection
+            .wants
+            .insert("llm".into(), vec!["Passend".into()]);
+        let with = |id, role: Option<&str>, family: Option<&str>| {
+            let mut m = model(GB, &[]);
+            m.id = id;
+            m.detection.role = role.map(Into::into);
+            m.detection.family = family.map(Into::into);
+            m
+        };
+        let all = [
+            with(2, None, Some("Passend")), // ein Textmodell, das auch als Encoder dient
+            with(3, Some("llm"), Some("Anderes")),
+            with(4, Some("vae"), None),
+        ];
+        let parts = suggest(&image, &all, &memory(12 * GB, 32 * GB)).parts;
+        let ids = |i: usize| parts[i].candidates.iter().map(|c| c.id).collect::<Vec<_>>();
+        assert_eq!((ids(0), ids(1)), (vec![2], vec![4]));
+
+        // Selbst gewählte Art bei unbekannter Bauart: alles anbieten, nichts verlangen.
+        image.detection.kind = Kind::Unknown;
+        let parts = suggest(&image, &all, &memory(12 * GB, 32 * GB)).parts;
+        assert!(parts.iter().all(|p| p.optional && p.candidates.is_empty()));
+        assert!(parts.iter().any(|p| p.role == "vae"));
+    }
+
+    #[test]
+    fn image_inputs_depend_on_what_is_there() {
+        let mut main = model(GB, &[]);
+        main.kind = Kind::Image;
+        main.detection.kind = Kind::Image;
+        main.detection.needs = vec!["llm".into()];
+        let needs = [("lora_person", "Person"), ("vision_projector", "Sehen")];
+        main.detection.inputs = Some(vec![
+            InputRule::new(Mode::Layout, false),
+            InputRule {
+                needs: needs
+                    .iter()
+                    .map(|(role, family)| (role.to_string(), vec![family.to_string()]))
+                    .collect(),
+                ..InputRule::new(Mode::Person, false)
+            },
+        ]);
+        let with = |id, role: &str, family: &str| {
+            let mut m = model(GB, &[]);
+            m.id = id;
+            m.detection.role = Some(role.into());
+            m.detection.family = Some(family.into());
+            m
+        };
+        let enabled = |main: &Model, all: &[Model]| -> Vec<Mode> {
+            suggest(main, all, &memory(12 * GB, 32 * GB))
+                .inputs
+                .into_iter()
+                .filter(|i| i.enabled)
+                .map(|i| i.mode)
+                .collect()
+        };
+        let encoder = with(2, "llm", "Encoder");
+        let lora = with(3, "lora", "Person");
+        let both = [Mode::Layout, Mode::Person];
+        let mut all = vec![encoder, lora];
+        assert_eq!(enabled(&main, &all), [Mode::Layout]);
+        all.push(with(4, "vision_projector", "Sehen"));
+        assert_eq!(enabled(&main, &all), both);
+
+        // Versteht der Text-Encoder selbst Bilder, braucht es die Datei nicht.
+        all.pop();
+        all[0].detection.includes = vec!["vision_projector".into()];
+        assert_eq!(enabled(&main, &all), both);
+
+        // Der User hat das letzte Wort, in beide Richtungen.
+        main.params.insert("input.layout".into(), json!("off"));
+        main.params.insert("input.template".into(), json!("on"));
+        assert_eq!(enabled(&main, &all), [Mode::Person, Mode::Template]);
+
+        // Einträge aus älteren Fassungen können weiter das Übliche.
+        let mut old = model(GB, &[]);
+        old.kind = Kind::Video;
+        old.detection.kind = Kind::Video;
+        assert_eq!(enabled(&old, &[]), [Mode::Start]);
     }
 
     #[test]

@@ -11,13 +11,15 @@ import type {
   Folder,
   Hardware,
   Kind,
+  MediaItem,
+  MediaKind,
+  MediaStatus,
   Memory,
   Model,
+  Reference,
   ScanReport,
   Suggestion,
   Values,
-  Video,
-  VideoStatus,
 } from "./types";
 
 /** Einzige Stelle, an der die Oberfläche mit dem Rust-Kern spricht. */
@@ -60,15 +62,21 @@ export const api = {
   },
   stopChat: () => invoke<void>("stop_chat"),
 
-  createVideo: (id: number, prompt: string, image: string | null) =>
-    invoke<void>("create_video", { id, prompt, image }),
-  stopVideo: () => invoke<void>("stop_video"),
-  videoStatus: () => invoke<VideoStatus>("video_status"),
-  onVideoStatus: (handler: (status: VideoStatus) => void) =>
-    listen<VideoStatus>("video-status", (e) => handler(e.payload)),
-  videos: () => invoke<Video[]>("list_videos"),
-  readVideo: (name: string) => invoke<ArrayBuffer>("read_video", { name }),
-  showVideo: (name: string) => invoke<void>("show_video", { name }),
+  /** Ob ein Bild oder ein Video entsteht, entscheidet die Art des Modells. */
+  create: (id: number, prompt: string, reference: Reference | null) =>
+    invoke<void>("create_media", { id, prompt, reference }),
+  stopMedia: () => invoke<void>("stop_media"),
+  /** Letzter Auftrag je Seite: Bild, dann Video. */
+  mediaStatus: () => invoke<[MediaStatus, MediaStatus]>("media_status"),
+  onMediaStatus: (handler: (status: MediaStatus) => void) =>
+    listen<MediaStatus>("media-status", (e) => handler(e.payload)),
+  media: (kind: MediaKind) => invoke<MediaItem[]>("list_media", { kind }),
+  readMedia: (kind: MediaKind, name: string) => invoke<ArrayBuffer>("read_media", { kind, name }),
+  showMedia: (kind: MediaKind, name: string) => invoke<void>("show_media", { kind, name }),
+  openMediaFolder: (kind: MediaKind) => invoke<void>("open_media_folder", { kind }),
+  /** Ein gewähltes Bild für die Vorschau. */
+  readImage: (path: string) => invoke<ArrayBuffer>("read_image", { path }),
+  setFullscreen: (on: boolean) => invoke<void>("set_fullscreen", { on }),
   missingFiles: (paths: string[]) => invoke<string[]>("missing_files", { paths }),
 
   pickFolder: () => open({ directory: true }),

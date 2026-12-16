@@ -5,9 +5,9 @@ pub mod chat;
 mod job;
 mod llama;
 pub mod manager;
+pub mod media;
 pub mod process;
 pub mod sd;
-pub mod video;
 
 use crate::error::{AppError, Result};
 use crate::models::{Format, Kind};
@@ -31,6 +31,8 @@ pub enum Scope {
 pub struct Param {
     pub key: &'static str,
     pub scope: Scope,
+    /// Nur bei diesen Arten anzeigen. Leer heißt: bei allen, die der Adapter kann.
+    pub kinds: &'static [Kind],
     pub number: bool,
     pub min: Option<f64>,
     pub max: Option<f64>,

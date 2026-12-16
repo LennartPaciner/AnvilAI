@@ -9,6 +9,7 @@ import {
 } from "react";
 import { api } from "./api";
 import { toError } from "./i18n";
+import type { SavedPrompt } from "./prompts";
 import type {
   AppError,
   AppInfo,
@@ -16,12 +17,14 @@ import type {
   EngineStatus,
   Folder,
   Hardware,
+  MediaKind,
+  MediaStatus,
   Memory,
   Model,
-  VideoStatus,
 } from "./types";
 
-export type Page = "chat" | "image" | "video" | "gallery" | "models" | "info" | "settings";
+export type Page =
+  "chat" | "image" | "video" | "gallery" | "prompts" | "models" | "info" | "settings";
 export type Theme = "system" | "light" | "dark";
 
 export interface Question {
@@ -41,7 +44,11 @@ interface Store {
   hardware: Hardware | null;
   memory: Memory | null;
   status: EngineStatus;
-  video: VideoStatus;
+  /** Letzter Auftrag je Seite. */
+  media: Record<MediaKind, MediaStatus>;
+  prompts: SavedPrompt[];
+  /** Ändert die gespeicherten Prompts, ausgehend vom Stand in der Datenbank. */
+  changePrompts: (change: (list: SavedPrompt[]) => SavedPrompt[]) => Promise<boolean>;
   theme: Theme;
   setTheme: (theme: Theme) => void;
   selected: number | null;
@@ -56,6 +63,19 @@ interface Store {
   run: (action: () => Promise<unknown>) => Promise<boolean>;
   checkHardware: () => Promise<boolean>;
 }
+
+const noMedia = (kind: MediaKind): MediaStatus => ({
+  phase: "idle",
+  kind,
+  model_id: null,
+  prompt: "",
+  reference: null,
+  step: 0,
+  steps: 0,
+  started: 0,
+  file: null,
+  error: null,
+});
 
 const Context = createContext<Store | null>(null);
 
@@ -79,16 +99,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     params: {},
     error: null,
   });
-  const [video, setVideo] = useState<VideoStatus>({
-    phase: "idle",
-    model_id: null,
-    prompt: "",
-    step: 0,
-    steps: 0,
-    started: 0,
-    file: null,
-    error: null,
-  });
+  const [media, setMedia] = useState({ image: noMedia("image"), video: noMedia("video") });
+  const [prompts, setPrompts] = useState<SavedPrompt[]>([]);
   const [theme, applyTheme] = useState<Theme>("system");
   const [selected, select] = useState<number | null>(null);
   const [error, setError] = useState<AppError | null>(null);
@@ -129,11 +141,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void run(async () => {
       setInfo(await api.appInfo());
       applyTheme((await api.getSetting<Theme>("theme")) ?? "system");
+      setPrompts((await api.getSetting<SavedPrompt[]>("prompts")) ?? []);
       setStatus(await api.status());
-      setVideo(await api.videoStatus());
+      const [image, video] = await api.mediaStatus();
+      setMedia({ image, video });
       await checkHardware();
     });
-    const listening = [api.onStatus(setStatus), api.onVideoStatus(setVideo)];
+    const listening = [
+      api.onStatus(setStatus),
+      api.onMediaStatus((s) => setMedia((all) => ({ ...all, [s.kind]: s }))),
+    ];
     return () => {
       for (const l of listening) void l.then((stop) => stop());
     };
@@ -152,6 +169,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  const changePrompts = useCallback(
+    (change: (list: SavedPrompt[]) => SavedPrompt[]) =>
+      run(async () => {
+        const next = change((await api.getSetting<SavedPrompt[]>("prompts")) ?? []);
+        await api.setSetting("prompts", next);
+        setPrompts(next);
+      }),
+    [run],
+  );
 
   const setTheme = useCallback(
     (next: Theme) => {
@@ -172,7 +199,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       hardware,
       memory,
       status,
-      video,
+      media,
+      prompts,
+      changePrompts,
       theme,
       setTheme,
       selected,
@@ -195,7 +224,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       hardware,
       memory,
       status,
-      video,
+      media,
+      prompts,
+      changePrompts,
       theme,
       setTheme,
       selected,

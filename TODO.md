@@ -29,7 +29,7 @@ Rust-Kern
    │  HTTP, nur 127.0.0.1
 Engine-Prozesse
    ├─ llama-server    Text (GGUF)
-   └─ sd-server       Bild (GGUF, safetensors), Video vorerst über sd-cli
+   └─ sd-server       geplant, Bild und Video laufen vorerst über sd-cli
 ```
 
 ### Kernentscheidungen
@@ -165,11 +165,15 @@ Engines testen. `llama-server` wurde zusammen mit dem Grundgerüst aus Phase 1 u
 ### Phase 4: Bild
 
 - [ ] Persistente Job-Queue mit Status, Fortschritt, Abbruch und Neustart
-- [ ] Text zu Bild: Prompt und Parameterfelder aus der Adapterbeschreibung (z. B. Größe, Schritte, Seed)
+- [x] Text zu Bild: Prompt und Parameterfelder aus der Adapterbeschreibung (z. B. Größe, Schritte, Seed)
 - [ ] Vorschau während der Erzeugung
 - [ ] Bilder mit Metadaten und Vorschaubild speichern
 - [ ] Galerie: ansehen, filtern, exportieren, löschen
-- [ ] Einstellungen eines Bildes erneut verwenden
+- [ ] Erstes echtes Bild mit `sd-cli` erzeugen und prüfen
+- [x] Einstellungen eines Bildes erneut verwenden
+- [x] Referenzbild als Ausgangspunkt: Aufbau und Farben übernehmen, Stärke einstellbar
+- [x] Referenzbild als Vorlage: Stil, Person oder Motiv in ein neues Bild übernehmen, nur bei Modellen, die das können
+- [ ] Aufbau, Stil, Person und Vorlage je einmal mit `sd-cli` erzeugen und prüfen
 
 **Fertig, wenn:** ein Bild mit gespeichertem Seed und denselben Einstellungen reproduzierbar ist.
 
@@ -252,6 +256,6 @@ Noch offen: Welche Modellart kommt zuerst?
 
 - Sprache: Transkription und Sprachausgabe
 - Chat mit Dokumenten und lokalem Suchindex
-- Bildbearbeitung: Bild zu Bild, Inpainting, Hochskalieren, LoRA
+- Bildbearbeitung: Inpainting, Hochskalieren, LoRA
 - Workflows: Features verketten
 - Weitere Engines als Adapter

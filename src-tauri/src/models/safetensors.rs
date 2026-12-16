@@ -1,6 +1,6 @@
 //! Liest den JSON-Kopf einer safetensors-Datei. Es wird nie Code ausgeführt.
 
-use super::{FileInfo, Format};
+use super::{FileInfo, Format, Tensor};
 use crate::error::{AppError, Result};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -44,19 +44,22 @@ pub fn parse(mut input: impl Read) -> Result<FileInfo> {
             }
             continue;
         }
-        let count = value["shape"]
+        let shape: Vec<u64> = value["shape"]
             .as_array()
             .ok_or_else(|| bad(format!("tensor {name} has no shape")))?
             .iter()
-            .fold(1u64, |a, d| a.saturating_mul(d.as_u64().unwrap_or(0)));
+            .map(|d| d.as_u64().unwrap_or(0))
+            .collect();
+        let count = shape.iter().fold(1u64, |a, d| a.saturating_mul(*d));
         parameters = parameters.saturating_add(count);
         let dtype = value["dtype"].as_str().unwrap_or("?").to_string();
         *by_type.entry(dtype).or_default() += count;
-        tensors.push(name);
+        tensors.push(Tensor { name, shape });
     }
 
     let text = |key: &str| metadata.get(key).and_then(Value::as_str).map(String::from);
     Ok(FileInfo {
+        name: String::new(),
         format: Format::Safetensors,
         architecture: text("modelspec.architecture"),
         title: text("modelspec.title"),
@@ -86,7 +89,8 @@ pub mod tests {
         assert_eq!(info.parameters, 20);
         assert_eq!(info.title.as_deref(), Some("T"));
         assert_eq!(info.precision.as_deref(), Some("F16"));
-        assert_eq!(info.tensors, ["a.b"]);
+        assert_eq!(info.tensors[0].name, "a.b");
+        assert_eq!(info.tensors[0].shape, [4, 5]);
     }
 
     #[test]

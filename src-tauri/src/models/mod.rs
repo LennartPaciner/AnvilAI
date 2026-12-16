@@ -28,6 +28,13 @@ pub enum Kind {
     Unknown,
 }
 
+/// Name und Maße eines Gewichts. Die Reihenfolge der Maße hängt vom Format ab.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tensor {
+    pub name: String,
+    pub shape: Vec<u64>,
+}
+
 /// Was die Datei über sich selbst verrät, unabhängig vom Format.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileInfo {
@@ -39,7 +46,10 @@ pub struct FileInfo {
     pub metadata: BTreeMap<String, Value>,
     /// Nur für die Erkennung nötig, wird nicht gespeichert.
     #[serde(skip)]
-    pub tensors: Vec<String>,
+    pub tensors: Vec<Tensor>,
+    /// Dateiname in Kleinbuchstaben, ebenfalls nur für die Erkennung.
+    #[serde(skip)]
+    pub name: String,
 }
 
 impl FileInfo {
@@ -54,7 +64,7 @@ impl FileInfo {
 }
 
 pub fn read_file(path: &Path) -> Result<FileInfo> {
-    match path
+    let mut info = match path
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .as_deref()
@@ -62,5 +72,11 @@ pub fn read_file(path: &Path) -> Result<FileInfo> {
         Some("gguf") => gguf::read(path),
         Some("safetensors") => safetensors::read(path),
         _ => Err(AppError::new("unsupported_format", path.display())),
-    }
+    }?;
+    info.name = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase();
+    Ok(info)
 }

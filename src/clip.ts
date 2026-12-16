@@ -1,5 +1,6 @@
 import { fileName } from "./format";
-import type { Model, Suggestion, Values, VideoInfo } from "./types";
+import { usedReference } from "./reference";
+import type { MediaInfo, MediaKind, Model, Suggestion, Values } from "./types";
 
 export interface Lora {
   id: number;
@@ -29,35 +30,53 @@ export function writeLoras(params: Values, loras: Lora[]): Values {
   return { ...without(params, isLora), ...Object.fromEntries(entries) };
 }
 
-/** Das Modell eines Videos. Der Pfad zählt, der Name hilft nach einem Umzug der Datei. */
-export function clipModel(info: VideoInfo, models: Model[]): Model | undefined {
+/**
+ * Passt diese LoRA hierher? `other` ist für ein anderes Modell derselben Seite, `unknown` hat
+ * die App nicht erkannt. `null` gehört auf die andere Seite.
+ */
+export function loraGroup(
+  lora: Model,
+  model: Model,
+  kind: MediaKind,
+): "fitting" | "other" | "unknown" | null {
+  const { target, fits = [] } = lora.detection;
+  const { family } = model.detection;
+  if (family && fits.includes(family)) return "fitting";
+  if (!target) return "unknown";
+  if (target !== kind) return null;
+  return family && fits.length > 0 ? "other" : "fitting";
+}
+
+/** Das Modell eines Bildes oder Videos. Der Pfad zählt, der Name hilft nach einem Umzug der Datei. */
+export function clipModel(info: MediaInfo, models: Model[]): Model | undefined {
   return (
     models.find((m) => m.path === info.model_path) ?? models.find((m) => m.name === info.model)
   );
 }
 
-/** Alle Dateien außer dem Modell, die ein Video gebraucht hat. */
-export const clipFiles = (info: VideoInfo): string[] => [
+/** Alle Dateien außer dem Modell, die dafür gebraucht wurden. */
+export const clipFiles = (info: MediaInfo): string[] => [
   ...Object.values(info.parts ?? {}),
   ...(info.loras ?? []).map((l) => l.path),
-  ...(info.image ? [info.image] : []),
+  ...(usedReference(info)?.images ?? []),
 ];
 
 /**
- * Rechnet die Angaben eines Videos in Werte für sein Modell um. Was dem Vorschlag entspricht,
+ * Rechnet die Angaben eines Bildes oder Videos in Werte für sein Modell um. Was dem Vorschlag entspricht,
  * wird nicht gespeichert. Nur der Seed bleibt immer fest.
  */
 export function restore(
-  info: VideoInfo,
+  info: MediaInfo,
   model: Model,
   models: Model[],
   suggestion: Suggestion,
   gone: string[],
 ): { params: Values; missing: string[] } {
-  const params = without(
-    info.params,
-    (key) => key !== "seed" && info.params[key] === suggestion.params[key],
-  );
+  const params = {
+    ...without(info.params, (key) => key !== "seed" && info.params[key] === suggestion.params[key]),
+    // Was man dem Modell vorgeben kann, ist eine Einstellung des Modells, nicht des Bildes.
+    ...without(model.params, (key) => !key.startsWith("input.")),
+  };
   const missing = clipFiles(info).filter((path) => gone.includes(path));
   const find = (path: string) => {
     const found = models.find((m) => m.path === path && !m.missing && !gone.includes(path));
@@ -69,7 +88,10 @@ export function restore(
     // Ältere Videos kennen ihre Zusatzdateien nicht. Dann bleibt die jetzige Auswahl.
     return { params: { ...without(model.params, (key) => !isFile(key)), ...params }, missing };
   }
-  for (const { role, candidates } of suggestion.parts) {
+  for (const { role, candidates } of [
+    ...suggestion.parts,
+    ...suggestion.inputs.flatMap((i) => i.parts),
+  ]) {
     const path = info.parts[role];
     const part = path && find(path);
     const automatic = candidates.length === 1 ? candidates[0]?.id : undefined;

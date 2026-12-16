@@ -4,7 +4,7 @@ import { t } from "../i18n";
 
 interface Props {
   title: string;
-  note: string;
+  note?: string;
   children: ReactNode;
 }
 
@@ -39,7 +39,7 @@ export function SettingsDialog({ title, note, children }: Props) {
           </button>
         </div>
         <p className="muted small note">{note}</p>
-        {children}
+        <div className="settings-body">{children}</div>
       </dialog>
     </>
   );

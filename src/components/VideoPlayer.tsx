@@ -34,7 +34,7 @@ export function VideoPlayer({ name, sound, setSound }: Props) {
   useEffect(() => {
     let current = true;
     api
-      .readVideo(name)
+      .readMedia("video", name)
       .then((data) => current && setClip(parseAvi(data)))
       .catch(() => current && setFailed(true));
     return () => {

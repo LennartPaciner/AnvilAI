@@ -1,7 +1,7 @@
 //! Liest nur den Kopf einer GGUF-Datei (Metadaten und Tensor-Verzeichnis).
 //! Die Gewichte selbst werden nie angefasst.
 
-use super::{FileInfo, Format};
+use super::{FileInfo, Format, Tensor};
 use crate::error::{AppError, Result};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
@@ -201,15 +201,14 @@ pub fn parse(input: impl Read) -> Result<FileInfo> {
     let mut parameters: u64 = 0;
     let mut by_type: HashMap<u32, u64> = HashMap::new();
     for _ in 0..tensor_count {
-        tensors.push(r.string()?);
+        let name = r.string()?;
         let dims = r.u32()?;
         if dims > 8 {
             return Err(bad(format!("tensor with {dims} dimensions")));
         }
-        let mut count: u64 = 1;
-        for _ in 0..dims {
-            count = count.saturating_mul(r.u64()?);
-        }
+        let shape = (0..dims).map(|_| r.u64()).collect::<Result<Vec<_>>>()?;
+        let count = shape.iter().fold(1u64, |a, d| a.saturating_mul(*d));
+        tensors.push(Tensor { name, shape });
         let ty = r.u32()?;
         r.u64()?; // Offset
         parameters = parameters.saturating_add(count);
@@ -218,6 +217,7 @@ pub fn parse(input: impl Read) -> Result<FileInfo> {
 
     let text = |key: &str| metadata.get(key).and_then(Value::as_str).map(String::from);
     Ok(FileInfo {
+        name: String::new(),
         format: Format::Gguf,
         architecture: text("general.architecture"),
         title: text("general.name"),

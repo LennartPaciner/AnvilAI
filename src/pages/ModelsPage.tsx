@@ -1,6 +1,7 @@
 import { FilePlus, FolderPlus, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { inputState } from "../components/InputSwitches";
 import { ParamForm } from "../components/ParamForm";
 import { bytes, count } from "../format";
 import { errorText, t } from "../i18n";
@@ -160,6 +161,11 @@ function ModelDetails({ model }: { model: Model }) {
     blocked = t("models.noAdapter.kind", { kind: t(`kind.${model.kind}`) });
   else if (!adapter) blocked = t("models.noAdapter.format", { format: model.info.format });
 
+  const target = model.kind === "image" ? "image" : "video";
+  // Bei unbekannter Bauart weiß die App nicht, welche Teile fehlen. Dann hier nichts behaupten.
+  const parts =
+    suggestion?.parts.filter((p) => !p.optional || p.wants.length > 0 || p.candidates.length > 0) ??
+    [];
   const running = adapter?.params
     .filter((p) => p.scope === "load" && status.params[p.key] != null)
     .map((p) => `${t(`param.${p.key}`)} ${status.params[p.key]}`)
@@ -226,17 +232,37 @@ function ModelDetails({ model }: { model: Model }) {
         </section>
       )}
 
-      {suggestion && suggestion.parts.length > 0 && (
+      {parts.length > 0 && (
         <section>
           <h3>{t("models.parts")}</h3>
           <dl>
-            {suggestion.parts.map((p) => (
+            {parts.map((p) => (
               <div key={p.role} className="pair">
                 <dt>{t(`role.${p.role}`)}</dt>
                 <dd>
                   {p.candidates.length > 0
                     ? t("models.partFound", { names: p.candidates.map((c) => c.name).join(", ") })
-                    : t("models.partMissing")}
+                    : p.wants.length > 0
+                      ? t("models.partWanted", { wants: p.wants.join(" / ") })
+                      : t("models.partMissing")}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {suggestion && suggestion.inputs.length > 0 && !model.missing && (
+        <section>
+          <h3>{t("models.inputs")}</h3>
+          <dl>
+            {suggestion.inputs.map((i) => (
+              <div key={i.mode} className="pair">
+                <dt>{t(`mode.${i.mode}`)}</dt>
+                <dd>
+                  {model.params[`input.${i.mode}`] != null
+                    ? t(i.enabled ? "input.byHandOn" : "input.byHandOff")
+                    : inputState(i, model)}
                 </dd>
               </div>
             ))}
@@ -249,8 +275,8 @@ function ModelDetails({ model }: { model: Model }) {
       {adapter && !adapter.loads && !model.missing && (
         <div className="hint">
           <p>{t("models.onDemand")}</p>
-          <button type="button" className="primary" onClick={() => go("video")}>
-            {t("models.toVideo")}
+          <button type="button" className="primary" onClick={() => go(target)}>
+            {t(target === "image" ? "models.toImage" : "models.toVideo")}
           </button>
         </div>
       )}

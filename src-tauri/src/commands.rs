@@ -3,7 +3,7 @@
 use crate::engine::{
     self, chat,
     manager::{self, Phase},
-    video,
+    media,
 };
 use crate::error::{AppError, Result};
 use crate::models::{Kind, detect, registry, suggest};
@@ -278,8 +278,8 @@ fn active_engine(app: &App, adapter: &dyn engine::Adapter) -> Result<PathBuf> {
 
 #[tauri::command(async)]
 pub fn load_model(app: S, id: i64) -> Result<()> {
-    if app.video.is_running() {
-        return Err(AppError::new("video_running", ""));
+    if app.media.is_running() {
+        return Err(AppError::new("media_running", ""));
     }
     let model = existing_model(&app, id)?;
     let adapter = engine::adapter_for(model.kind, model.info.format)?;
@@ -341,13 +341,8 @@ pub fn stop_chat(app: S) {
     app.chat_stop.lock().unwrap().take();
 }
 
-// Video
+// Bilder und Videos
 
-/// Teile, ohne die ein Video trotzdem entsteht, nur eben ohne Ton.
-const OPTIONAL_PARTS: &[&str] = &["audio_vae"];
-
-/// Wahl des Users (`part.<rolle>`), sonst das einzige passende Teil. Bei mehreren
-/// passenden rät die App nicht.
 fn chosen_parts(
     app: &App,
     parts: &[suggest::Part],
@@ -355,16 +350,9 @@ fn chosen_parts(
 ) -> Result<Vec<(String, PathBuf)>> {
     let mut out = Vec::new();
     for part in parts {
-        let own = params
-            .get(&format!("part.{}", part.role))
-            .and_then(Value::as_i64);
-        let id = own.or(match part.candidates.as_slice() {
-            [only] => Some(only.id),
-            _ => None,
-        });
-        match id {
+        match suggest::chosen(part, params) {
             Some(id) => out.push((part.role.clone(), existing_model(app, id)?.path.into())),
-            None if OPTIONAL_PARTS.contains(&part.role.as_str()) => {}
+            None if part.optional => {}
             None => return Err(AppError::new("part_missing", &part.role)),
         }
     }
@@ -372,58 +360,94 @@ fn chosen_parts(
 }
 
 #[tauri::command(async)]
-pub fn create_video(app: S, id: i64, prompt: String, image: Option<PathBuf>) -> Result<()> {
-    if app.video.is_running() {
-        return Err(AppError::new("video_running", ""));
+pub fn create_media(
+    app: S,
+    id: i64,
+    prompt: String,
+    reference: Option<engine::sd::Reference>,
+) -> Result<()> {
+    if app.media.is_running() {
+        return Err(AppError::new("media_running", ""));
     }
     let model = existing_model(&app, id)?;
     let adapter = engine::adapter_for(model.kind, model.info.format)?;
     let exe = active_engine(&app, adapter)?;
     let suggestion = suggestion(&app, &model)?;
-    let parts = chosen_parts(&app, &suggestion.parts, &model.params)?;
-    let loras = engine::sd::chosen_loras(&model.params)
+    let mut parts = chosen_parts(&app, &suggestion.parts, &model.params)?;
+    let complete = model.detection.bundled || parts.is_empty();
+    let mut loras = engine::sd::chosen_loras(&model.params)
         .into_iter()
         .map(|(id, strength)| Ok((existing_model(&app, id)?.path.into(), strength)))
         .collect::<Result<Vec<(PathBuf, f64)>>>()?;
-    if let Some(missing) = image.as_ref().filter(|p| !p.is_file()) {
-        return Err(AppError::new("image_missing", missing.display()));
+    // Alles, was „Einstellungen übernehmen“ später braucht. Pfade, weil Nummern sich ändern können.
+    let own_loras: Vec<_> = loras
+        .iter()
+        .map(|(path, strength)| serde_json::json!({ "path": path, "strength": strength }))
+        .collect();
+
+    let mut script = None;
+    if let Some(reference) = &reference {
+        let input = suggestion
+            .inputs
+            .iter()
+            .find(|i| i.mode == reference.mode && i.enabled)
+            .filter(|i| (1..=i.max).contains(&reference.images.len()))
+            .ok_or_else(|| AppError::new("input_unavailable", ""))?;
+        if let Some(missing) = reference.images.iter().find(|p| !p.is_file()) {
+            return Err(AppError::new("image_missing", missing.display()));
+        }
+        for (role, path) in chosen_parts(&app, &input.parts, &model.params)? {
+            // Hat der User die LoRA auch selbst gewählt, gilt seine Stärke.
+            if role.starts_with("lora_") && !loras.iter().any(|(own, _)| *own == path) {
+                loras.push((path.clone(), 1.0));
+            }
+            parts.push((role, path));
+        }
+        if let Some(name) = &input.script {
+            script = Some(engine::sd::write_script(
+                name,
+                &app.data_dir.join("scripts"),
+            )?);
+        }
     }
     let mut params = suggestion.params;
     params.extend(model.params.clone());
-    params.retain(|key, _| !key.starts_with("part.") && !key.starts_with("lora."));
+    params.retain(|key, _| {
+        !["part.", "lora.", "input."]
+            .iter()
+            .any(|prefix| key.starts_with(prefix))
+    });
     let seed = match params.get("seed").and_then(Value::as_u64) {
         Some(seed) => seed,
         None => getrandom::u32()
             .map_err(|e| AppError::new("engine_start", e))?
             .into(),
     };
-    // Den wirklich benutzten Seed festhalten, damit sich das Video wiederholen lässt.
+    // Den wirklich benutzten Seed festhalten, damit sich das Ergebnis wiederholen lässt.
     params.insert("seed".into(), seed.into());
-    // Alles, was „Einstellungen übernehmen“ später braucht. Pfade, weil Nummern sich ändern können.
     let info = serde_json::json!({
         "prompt": prompt,
         "model": model.name,
         "model_path": model.path,
         "params": params,
         "parts": parts.iter().cloned().collect::<BTreeMap<_, _>>(),
-        "loras": loras
-            .iter()
-            .map(|(path, strength)| serde_json::json!({ "path": path, "strength": strength }))
-            .collect::<Vec<_>>(),
-        "image": image,
+        "loras": own_loras,
+        "reference": reference,
     });
 
     // Ein geladenes Textmodell würde den Speicher blockieren.
     app.engine.stop();
     let max_ram = hardware::memory(&saved_profile(&app)?)?.ram_budget();
-    app.video.start(&exe, id, info, |output| {
-        engine::sd::video_command(&engine::sd::Request {
+    app.media.start(&exe, model.kind, id, info, |output| {
+        engine::sd::command(&engine::sd::Request {
             exe: &exe,
+            kind: model.kind,
             model: Path::new(&model.path),
-            complete: model.detection.label.is_some() && model.detection.needs.is_empty(),
+            complete,
             parts: &parts,
             loras: &loras,
-            image: image.as_deref(),
+            reference: reference.as_ref(),
+            script: script.as_deref(),
             prompt: &prompt,
             params: &params,
             seed,
@@ -434,25 +458,51 @@ pub fn create_video(app: S, id: i64, prompt: String, image: Option<PathBuf>) -> 
 }
 
 #[tauri::command(async)]
-pub fn stop_video(app: S) {
-    app.video.stop();
+pub fn stop_media(app: S) {
+    app.media.stop();
 }
 
 #[tauri::command(async)]
-pub fn video_status(app: S) -> video::Status {
-    app.video.status()
+pub fn media_status(app: S) -> [media::Status; 2] {
+    app.media.statuses()
 }
 
 #[tauri::command(async)]
-pub fn list_videos(app: S) -> Result<Vec<video::Video>> {
-    app.video.list()
+pub fn list_media(app: S, kind: Kind) -> Result<Vec<media::Item>> {
+    app.media.list(kind)
 }
 
 /// Liefert die Datei als Rohdaten. So braucht die Oberfläche keinen Dateizugriff.
 #[tauri::command(async)]
-pub fn read_video(app: S, name: String) -> Result<tauri::ipc::Response> {
-    let data = std::fs::read(app.video.path(&name)?)?;
+pub fn read_media(app: S, kind: Kind, name: String) -> Result<tauri::ipc::Response> {
+    let data = std::fs::read(app.media.path(kind, &name)?)?;
     Ok(tauri::ipc::Response::new(data))
+}
+
+/// Liefert ein vom User gewähltes Bild für die Vorschau. Andere Dateien gibt es hier nicht.
+#[tauri::command(async)]
+pub fn read_image(path: PathBuf) -> Result<tauri::ipc::Response> {
+    let extension = path.extension().map(|e| e.to_string_lossy().to_lowercase());
+    if !matches!(extension.as_deref(), Some("png" | "jpg" | "jpeg")) || !path.is_file() {
+        return Err(AppError::new("image_missing", path.display()));
+    }
+    Ok(tauri::ipc::Response::new(std::fs::read(path)?))
+}
+
+/// Öffnet den Ordner mit den erzeugten Bildern oder Videos.
+#[tauri::command(async)]
+pub fn open_media_folder(app: S, kind: Kind) -> Result<()> {
+    std::process::Command::new("explorer.exe")
+        .arg(app.media.folder(kind)?)
+        .spawn()?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_fullscreen(window: tauri::Window, on: bool) -> Result<()> {
+    window
+        .set_fullscreen(on)
+        .map_err(|e| AppError::new("io", e))
 }
 
 /// Welche dieser Dateien es nicht mehr gibt.
@@ -463,8 +513,8 @@ pub fn missing_files(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 
 /// Zeigt die Datei im Windows-Explorer.
 #[tauri::command(async)]
-pub fn show_video(app: S, name: String) -> Result<()> {
-    let path = app.video.path(&name)?;
+pub fn show_media(app: S, kind: Kind, name: String) -> Result<()> {
+    let path = app.media.path(kind, &name)?;
     // Der Explorer versteht die Option nur, wenn allein der Pfad in Anführungszeichen steht.
     std::process::Command::new("explorer.exe")
         .raw_arg(format!("/select,\"{}\"", path.display()))

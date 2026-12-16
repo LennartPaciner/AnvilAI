@@ -8,7 +8,7 @@ mod models;
 mod offline;
 
 use engine::manager::{Manager, local_client};
-use engine::{process::Log, video::Jobs};
+use engine::{media::Jobs, process::Log};
 use error::{AppError, Result};
 use rusqlite::Connection;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ pub struct App {
     data_dir: PathBuf,
     db: Mutex<Connection>,
     engine: Manager,
-    video: Arc<Jobs>,
+    media: Arc<Jobs>,
     /// Freier Speicher direkt vor dem letzten Start der Engine.
     memory_before: Mutex<Option<hardware::Memory>>,
     http: reqwest::Client,
@@ -50,15 +50,15 @@ fn setup(handle: tauri::AppHandle) -> Result<App> {
     let db = db::open(&data_dir.join("anvilai.db"))?;
     // Beide Engines laufen nie gleichzeitig und teilen sich das sichtbare Protokoll.
     let log = Log::default();
-    let video_handle = handle.clone();
+    let media_handle = handle.clone();
     Ok(App {
         db: Mutex::new(db),
-        video: Arc::new(Jobs::new(
-            data_dir.join("videos"),
-            logs.join("video.log"),
+        media: Arc::new(Jobs::new(
+            data_dir.clone(),
+            logs.join("media.log"),
             log.clone(),
             Box::new(move |status| {
-                let _ = video_handle.emit("video-status", status);
+                let _ = media_handle.emit("media-status", status);
             }),
         )),
         engine: Manager::new(
@@ -112,12 +112,15 @@ pub fn run() {
             commands::unload_model,
             commands::send_chat,
             commands::stop_chat,
-            commands::create_video,
-            commands::stop_video,
-            commands::video_status,
-            commands::list_videos,
-            commands::read_video,
-            commands::show_video,
+            commands::create_media,
+            commands::stop_media,
+            commands::media_status,
+            commands::list_media,
+            commands::read_media,
+            commands::show_media,
+            commands::read_image,
+            commands::open_media_folder,
+            commands::set_fullscreen,
             commands::missing_files,
         ])
         .build(tauri::generate_context!())
@@ -126,7 +129,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 let app = app.state::<Arc<App>>();
                 app.engine.stop();
-                app.video.stop();
+                app.media.stop();
             }
         });
 }

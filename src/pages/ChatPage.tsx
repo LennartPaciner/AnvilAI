@@ -2,6 +2,7 @@ import { ArrowUp, PanelRight, Square, Trash2 } from "lucide-react";
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ParamForm } from "../components/ParamForm";
+import { SavePrompt } from "../components/SavePrompt";
 import { decimal } from "../format";
 import { t } from "../i18n";
 import { useStore } from "../state";
@@ -24,6 +25,8 @@ interface Props {
   setTurns: Dispatch<SetStateAction<Turn[]>>;
   system: string;
   setSystem: (text: string) => void;
+  draft: string;
+  setDraft: (text: string) => void;
 }
 
 function apply(turn: Turn, event: ChatEvent): Turn {
@@ -37,9 +40,8 @@ function apply(turn: Turn, event: ChatEvent): Turn {
   }
 }
 
-export function ChatPage({ turns, setTurns, system, setSystem }: Props) {
+export function ChatPage({ turns, setTurns, system, setSystem, draft, setDraft }: Props) {
   const { models, info, status, run, go, select } = useStore();
-  const [draft, setDraft] = useState("");
   const [panel, setPanel] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -192,6 +194,7 @@ export function ChatPage({ turns, setTurns, system, setSystem }: Props) {
                 }
               }}
             />
+            <SavePrompt kind="text" text={draft} />
             {busy ? (
               <button type="button" onClick={() => void api.stopChat()}>
                 <Square size={14} aria-hidden />

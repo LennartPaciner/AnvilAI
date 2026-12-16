@@ -209,37 +209,54 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 
 **Mögliche Erweiterung:** Einzelne Antworten exportieren, später auch als Word oder PDF.
 
+## Bilderstellung
+
+Was gebaut ist, steht in `DESIGN.md`, „Bild-Seite“.
+
+### Referenzbild: Option „Ohne“
+
+**Status:** gewünscht, noch nicht gebaut (16.12.2026)
+
+**Heute:** Bei „Was soll übernommen werden?“ ist immer eine Art markiert, auch wenn kein Bild gewählt ist. Ohne Bild hat sie keine Wirkung, das ist aber nicht zu erkennen.
+
+**Ziel:**
+
+- „Ohne“ steht als erste Option vor Aufbau, Stil, Person und Vorlage und ist die Vorgabe.
+- Bei „Ohne“ entsteht das Bild nur aus dem Prompt. Die LoRA für Stil oder Person lädt die App dann nicht automatisch mit.
+- Schon gewählte Bilder bleiben erhalten, werden aber nicht verwendet. So lässt sich schnell mit und ohne Referenz vergleichen.
+- „Als Referenzbild“ an einem fertigen Bild schaltet von „Ohne“ auf eine passende Art um.
+
 ## Videoerstellung
 
 **Vorgeschlagene Reihenfolge (16.12.2026):**
 
 1. Warteschlange mit Varianten, weil ein Clip bei 864 × 480 schon 7 bis 9 Minuten dauert
-2. Sofortige Rückmeldung beim Start, Startbild-Vorschau und Formatauswahl
+2. Sofortige Rückmeldung beim Start und Formatauswahl
 3. Entwurf und Endfassung, baut auf der Warteschlange auf
-4. Clip fortsetzen, hochskalieren und als MP4 speichern
+4. Clip fortsetzen und hochskalieren
 5. Restzeit schätzen und Galerie (Galerie steht in `TODO.md`, Phase 4 und 5)
 
 „Warteschlange mit Varianten“ und „Entwurf und Endfassung“ sind unter „Ideen aus ComfyUI“ beschrieben.
 
-### Startbild als Vorschau anzeigen
+### Endbild und Referenzbilder
 
-**Status:** gewünscht, noch nicht gebaut
+**Status:** gewünscht, noch nicht gebaut (16.12.2026)
 
-**Heute:** Nach der Auswahl steht rechts unter „Startbild“ nur der Dateiname. Ob es das richtige Bild ist, sieht man erst am fertigen Video.
+**Heute:** Bei Videos geht nur ein Startbild.
 
 **Ziel:**
 
-- Ist ein Startbild gewählt, zeigt die App es dort als kleine Vorschau.
-- Das gilt auch, wenn das Bild über „Einstellungen übernehmen“ eingesetzt wurde.
-- Auch beim laufenden und beim fertigen Video ist das Startbild klein zu sehen. So erkennt man, aus welchem Bild ein Clip entstanden ist.
+- **Endbild:** Zusätzlich zum Startbild ein Bild wählen, mit dem das Video endet (`--end-img`).
+- **Referenzbilder:** Ein oder mehrere Bilder vorgeben, damit z. B. Figuren gleich aussehen (`--ref-image`, mehrfach möglich). Im Prompt heißen sie `<Picture 1>`, `<Picture 2>` und so weiter. Die App zeigt die Nummer am Bild an.
 
 **Zu beachten:**
 
-- Das Seitenverhältnis bleibt erhalten, auch bei Hochformat.
-- Die Oberfläche hat keinen Dateizugriff. Das Bild muss der Rust-Kern liefern, wie schon beim Video.
-- Fehlt die Datei inzwischen oder lässt sie sich nicht lesen, das statt der Vorschau anzeigen.
-- Bei neuen Videos ist der Pfad des Startbilds schon gespeichert. Bei Clips aus der ersten Fassung fehlt er, dort erscheint keine Vorschau.
-- Beim laufenden Video kennt die Oberfläche das Startbild noch nicht, der Status muss es mitliefern.
+- Start- und Endbild gehen bei MiniMax-H3 nicht zusammen mit Referenzbildern. Die App lässt eins von beidem wählen.
+- Es hängt vom Modell ab: `fl2va` ist für Start- und Endbild, `ref2va` für Referenzbilder, Hybrid-Fassungen für beides. In der Datei selbst ist der Unterschied nicht zu sehen, deshalb eventuell den User wählen lassen.
+- Mehr Referenzbilder brauchen mehr Speicher und Zeit. Auf 12 GB VRAM testen.
+- Die Engine nimmt auch Videos und Ton als Referenz an. Das wäre eine spätere Erweiterung.
+
+**Reihenfolge:** Zuerst das Endbild, weil es fast wie das Startbild funktioniert.
 
 ### Formatauswahl
 
@@ -274,16 +291,6 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 - Bewegung und Ton gehen nicht nahtlos weiter, und die Qualität kann mit jedem Stück nachlassen.
 
 **Mögliche Erweiterung:** Die Stücke zu einem Video zusammenfügen.
-
-### Als MP4 speichern
-
-**Status:** vorgeschlagen, noch nicht gebaut
-
-**Heute:** Videos liegen als AVI vor. Das ist groß und lässt sich schlecht verschicken.
-
-**Ziel:** „Als MP4 speichern“ am fertigen Video, mit Ton. Das Original bleibt erhalten.
-
-**Zu beachten:** Muss offline und möglichst ohne großes Zusatzprogramm gehen. Zuerst prüfen, ob WebView2 oder Windows selbst das kann.
 
 ### Fertige Clips hochskalieren
 
@@ -386,7 +393,7 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 
 **Zu beachten:** Wer die Datei weitergibt, gibt auch den Prompt weiter. Deshalb beim Export „ohne Einstellungen“ anbieten.
 
-**Heute:** Bei Videos stehen die Angaben in einer JSON-Datei daneben, „Einstellungen übernehmen“ setzt sie wieder ein. Es fehlen die Angaben in der Videodatei selbst und das Hineinziehen.
+**Heute:** Bei Bildern und Videos stehen die Angaben in einer JSON-Datei daneben, „Einstellungen übernehmen“ setzt sie wieder ein. Es fehlen die Angaben in der Videodatei selbst und das Hineinziehen.
 
 **Passt zu:** Phase 4, „Einstellungen eines Bildes erneut verwenden“
 
@@ -427,6 +434,8 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 
 **Vorbild:** Ergebnisse direkt weiterverarbeiten, z. B. Bild erzeugen, animieren, Ton ergänzen.
 
+**Heute:** Ein fertiges Bild lässt sich mit einem Klick als Startbild für ein Video verwenden.
+
 **Für AnvilAI:** Knöpfe am Ergebnis wie „Animieren“, „Hochskalieren“ oder „Bearbeiten“ statt eines Node-Editors. Danach eventuell gespeicherte Abläufe aus mehreren Schritten.
 
 **Passt zu:** „Workflows“ in Abschnitt 5 von `TODO.md`
@@ -437,6 +446,20 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 - Bild über den Rand hinaus erweitern (Outpainting)
 - Hintergrund entfernen
 - Hochskalieren
+
+#### Sprechblasen und Text auf Bilder setzen
+
+**Status:** Idee für später (16.12.2026)
+
+**Warum:** Bildmodelle schreiben Text oft fehlerhaft, besonders längere Sätze und Umlaute. Beim Bearbeiten verändern sie außerdem leicht den Rest des Bildes.
+
+**Für AnvilAI:**
+
+- Auf ein fertiges Bild eine Sprechblase ziehen, Text eintippen, Größe und Richtung der Spitze anpassen. Das braucht kein Modell.
+- Auch Gedankenblasen und einfachen Text ohne Blase anbieten.
+- Das Ergebnis als Kopie speichern, das Original bleibt unverändert.
+
+**Zu beachten:** Schriften müssen lokal vorliegen. Die Position der Blasen mitspeichern, damit sich der Text später noch ändern lässt.
 
 #### Ergebnis genauer steuern
 

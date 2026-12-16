@@ -54,17 +54,17 @@ function Log({ close }: { close: () => void }) {
 
 /** Immer sichtbar: Was ist geladen, und wie viel Speicher ist noch frei? */
 export function StatusBar() {
-  const { status, video, models, memory } = useStore();
+  const { status, media, models, memory } = useStore();
   const [log, setLog] = useState(false);
   const nameOf = (id: number | null) => models.find((m) => m.id === id)?.name ?? "";
-  const creating = video.phase === "running";
-  const name = nameOf(creating ? video.model_id : status.model_id);
-  const phase = creating ? (video.steps > 0 ? "ready" : "loading") : status.phase;
-  const text = creating
-    ? t(video.steps > 0 ? "engine.video" : "engine.loading", {
+  const job = Object.values(media).find((m) => m.phase === "running");
+  const name = nameOf(job ? job.model_id : status.model_id);
+  const phase = job ? (job.steps > 0 ? "ready" : "loading") : status.phase;
+  const text = job
+    ? t(job.steps > 0 ? `engine.${job.kind}` : "engine.loading", {
         name,
-        step: video.step,
-        steps: video.steps,
+        step: job.step,
+        steps: job.steps,
       })
     : t(`engine.${status.phase}`, { name }) + (status.error ? `. ${errorText(status.error)}` : "");
 

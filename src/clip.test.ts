@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clipModel, readLoras, restore, writeLoras } from "./clip";
-import type { Model, Suggestion, VideoInfo } from "./types";
+import { clipModel, loraGroup, readLoras, restore, writeLoras } from "./clip";
+import type { MediaInfo, Model, Part, Suggestion } from "./types";
 
 const model = (id: number, path: string, params: Model["params"] = {}): Model => ({
   id,
@@ -31,16 +31,20 @@ const models = [
   model(4, "C:\\turbo.st"),
   model(5, "C:\\llm.gguf"),
 ];
+const part = (role: string, ids: number[]): Part => ({
+  role,
+  wants: [],
+  optional: false,
+  candidates: ids.map((id) => ({ id, name: `${id}` })),
+});
 const suggestion: Suggestion = {
   params: { steps: 20, width: 832 },
   estimate: { weights: 0, context: null, fit: "gpu" },
-  parts: [
-    { role: "llm", candidates: [{ id: 5, name: "llm" }] },
-    { role: "vae", candidates: [2, 3].map((id) => ({ id, name: `${id}` })) },
-  ],
+  parts: [part("llm", [5]), part("vae", [2, 3])],
+  inputs: [],
   notes: [],
 };
-const clip: VideoInfo = {
+const clip: MediaInfo = {
   prompt: "Ein Hund",
   model: "Modell 1",
   model_path: "C:\\m.gguf",
@@ -65,7 +69,29 @@ describe("LoRAs", () => {
   });
 });
 
+describe("LoRAs zum Modell", () => {
+  const lora = (target: "image" | "video" | null, fits: string[] = []): Model => ({
+    ...model(9, "C:\\l.st"),
+    detection: { kind: "component", role: "lora", label: null, needs: [], target, fits },
+  });
+  const krea: Model = { ...main, detection: { ...main.detection, family: "Krea 2" } };
+
+  it("ordnet nach Seite und Modellfamilie", () => {
+    expect(loraGroup(lora("image", ["Krea 2"]), krea, "image")).toBe("fitting");
+    expect(loraGroup(lora("image", ["Flux"]), krea, "image")).toBe("other");
+    expect(loraGroup(lora("video", ["Wan"]), krea, "image")).toBeNull();
+    expect(loraGroup(lora(null), krea, "image")).toBe("unknown");
+    // Kennt die App das Modell nicht, zählt nur die Seite.
+    expect(loraGroup(lora("image", ["Flux"]), main, "image")).toBe("fitting");
+  });
+});
+
 describe("Einstellungen übernehmen", () => {
+  it("behält, was der User beim Modell eingeschaltet hat", () => {
+    const own = { ...main, params: { ...main.params, "input.template": "on" } };
+    expect(restore(clip, own, models, suggestion, []).params["input.template"]).toBe("on");
+  });
+
   it("speichert nur, was vom Vorschlag abweicht, und den Seed", () => {
     expect(restore(clip, main, models, suggestion, [])).toEqual({
       params: { steps: 8, seed: 7, "part.vae": 2, "lora.4": 0.8 },
