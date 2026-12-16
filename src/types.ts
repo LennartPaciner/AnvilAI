@@ -64,6 +64,8 @@ export interface Adapter {
   id: string;
   kinds: Kind[];
   formats: string[];
+  /** Hält ein Modell geladen. Sonst läuft die Engine nur während eines Auftrags. */
+  loads: boolean;
   params: Param[];
 }
 
@@ -105,6 +107,40 @@ export interface EngineStatus {
   model_id: number | null;
   params: Values;
   error: AppError | null;
+}
+
+export interface VideoStatus {
+  phase: "idle" | "running" | "done" | "stopped" | "failed";
+  model_id: number | null;
+  /** Prompt des laufenden oder letzten Auftrags. */
+  prompt: string;
+  step: number;
+  /** 0, solange die Engine noch lädt. */
+  steps: number;
+  started: number;
+  file: string | null;
+  error: AppError | null;
+}
+
+/** Angaben aus der JSON-Datei neben dem Video. */
+export interface VideoInfo {
+  prompt: string;
+  model: string;
+  params: Values;
+  created: number;
+  /** Sekunden, die das Erzeugen gedauert hat. */
+  duration: number;
+  // Fehlen bei Videos aus der ersten Fassung.
+  model_path?: string;
+  /** Pfad je Rolle. */
+  parts?: Record<string, string>;
+  loras?: { path: string; strength: number }[];
+  image?: string | null;
+}
+
+export interface Video {
+  name: string;
+  info: VideoInfo | null;
 }
 
 export interface ChatMessage {

@@ -1,6 +1,6 @@
 # AnvilAI: Plan und TODO
 
-Stand: 15.12.2026. Version 0.1.0: Grundgerüst, Modelle einlesen, Textmodelle laden und testen. Details zum Aufbau in [DESIGN.md](DESIGN.md).
+Stand: 16.12.2026. Version 0.1.0: Grundgerüst, Modelle einlesen, Textmodelle laden und testen, einfache Videos erzeugen. Details zum Aufbau in [DESIGN.md](DESIGN.md).
 
 ## 1. Ziel
 
@@ -29,7 +29,7 @@ Rust-Kern
    │  HTTP, nur 127.0.0.1
 Engine-Prozesse
    ├─ llama-server    Text (GGUF)
-   └─ sd-server       Bild + Video (GGUF, safetensors)
+   └─ sd-server       Bild (GGUF, safetensors), Video vorerst über sd-cli
 ```
 
 ### Kernentscheidungen
@@ -175,9 +175,11 @@ Engines testen. `llama-server` wurde zusammen mit dem Grundgerüst aus Phase 1 u
 
 ### Phase 5: Video
 
+- [x] Einfache Fassung zum Testen: ein Auftrag über `sd-cli`, Startbild, Fortschritt, Abbruch, Player
+- [x] Erstes echtes Video mit `sd-cli` erzeugen und prüfen
 - [ ] Text zu Video über die Job-Queue
 - [ ] Bild zu Video, auch direkt aus der Galerie
-- [ ] Parameterfelder aus der Adapterbeschreibung (z. B. Auflösung, Bildanzahl, Bildrate, Seed)
+- [x] Parameterfelder aus der Adapterbeschreibung (z. B. Auflösung, Länge, Bildrate, Seed)
 - [ ] Nur Modi anbieten, die das Modell laut Profil kann
 - [ ] Player, Vorschaubild und Galerie-Integration
 - [ ] Warnung bei voraussichtlich hohem Speicherbedarf, ohne zu blockieren
@@ -225,6 +227,26 @@ Braucht ein Vision-Modell (GGUF + mmproj) und die Fähigkeit `vision` im Adapter
 - **Vorab testen:** Bildeingabe, Ausgabe nach JSON-Schema und Genauigkeit der Textpositionen. Sind die Positionen zu ungenau, kommt ein eigenes OCR-Modell als weiterer Adapter dazu.
 - **Stufe A:** Text im Bild erkennen, übersetzen und bearbeitbar neben dem Bild anzeigen
 - **Stufe B:** Originaltext entfernen, Übersetzung an gleicher Stelle als echten Text einsetzen, Boxen korrigierbar, fertiges Bild exportieren
+
+### Eigenes Training (eigenes Programm)
+
+Eine Trainings-Software, die ein vorhandenes Modell mit eigenen Daten weitertrainiert. Sie wird ein eigenes Programm neben AnvilAI und soll auf Dauer alle Modellarten trainieren können: Text, Bild und Video.
+
+- **Daten aus einer Quelle:** Texte, Bilder oder Videos übernehmen, lokal aus einem Ordner oder aus dem Internet
+- **Daten neu erzeugen:** Ein lokales Modell erstellt Beispiele, der User prüft sie und sortiert aus
+- **Trainieren:** Modell und Daten wählen, Fortschritt sehen, anhalten und fortsetzen
+- **Ergebnis nutzen:** als Datei speichern, in AnvilAI einlesen und mit dem Ausgangsmodell vergleichen
+
+Zu beachten:
+
+- Naheliegend ist, eine LoRA zu trainieren statt das ganze Modell. Das braucht viel weniger Speicher und lässt das Original unverändert.
+- Trainiert wird in der Regel mit den Originalgewichten (safetensors), nicht mit einer GGUF-Datei.
+- Zuerst prüfen, was auf 12 GB VRAM realistisch ist. Große Videomodelle wie MiniMax-H3 sind dafür vermutlich zu groß, kleine Text- und Bildmodelle eher machbar.
+- Training braucht eine eigene Engine, die bisherigen erzeugen nur.
+- Die Offline-Regel gilt nur für AnvilAI, nicht für dieses Programm. AnvilAI selbst bleibt offline.
+- Nicht alles auf einmal bauen: mit einer Modellart anfangen, die anderen später ergänzen.
+
+Noch offen: Welche Modellart kommt zuerst?
 
 ### Weitere Ideen
 

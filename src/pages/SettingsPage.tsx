@@ -10,14 +10,14 @@ export function SettingsPage() {
   const store = useStore();
   const { info, engines, folders, hardware, theme, setTheme, run, ask, say } = store;
 
-  const addEngine = async () => {
-    const path = await api.pickFile("llama-server", ["exe"]);
+  const addEngine = async (adapter: string) => {
+    const path = await api.pickFile(adapter, ["exe"]);
     if (!path) return;
     ask({
       title: t("settings.engineConfirm"),
       text: t("settings.engineConfirmText", { path }),
       action: t("settings.engineRun"),
-      run: () => void run(() => api.addEngine("llama-server", path)),
+      run: () => void run(() => api.addEngine(adapter, path)),
     });
   };
 
@@ -53,9 +53,13 @@ export function SettingsPage() {
             </button>
           </div>
         ))}
-        <button type="button" onClick={addEngine}>
-          {t("settings.addEngine")}
-        </button>
+        <div className="row">
+          {info?.adapters.map((a) => (
+            <button key={a.id} type="button" onClick={() => addEngine(a.id)}>
+              {t("settings.addEngine", { name: `${a.id}.exe` })}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section>

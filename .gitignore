@@ -4,7 +4,50 @@ src-tauri/target/
 src-tauri/gen/
 *.log
 
-# Modelle und Engines gehören nie ins Repo
+# Ins Repo gehört nur die Anwendung: keine Modelle, Prompts, Chats oder erzeugten Inhalte.
+# Die App speichert all das außerhalb, unter %LOCALAPPDATA%\AnvilAI. Das hier ist die zweite Sicherung.
+
+# Modelle und Engines
 *.gguf
 *.safetensors
+*.sft
+*.ckpt
+*.pt
+*.pth
+*.onnx
+/models/
+/Modelle/
+/loras/
 /engines/
+
+# Datenbank mit Prompts, Chats und Einstellungen
+*.db
+*.db-*
+*.sqlite*
+
+# Erzeugte Inhalte und Startbilder, samt Angaben neben dem Video
+*.avi
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.flac
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+video-*.json
+/data/
+/videos/
+/images/
+/outputs/
+/exports/
+# Bilder der Anwendung selbst. Neue hier eintragen.
+!src-tauri/icons/**
+
+# Zugangsdaten
+.env
+.env.*

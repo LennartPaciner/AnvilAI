@@ -1,9 +1,13 @@
 //! Engines sind eigene Prozesse. Features kennen nur `Adapter`, nie ein konkretes Programm.
 
+mod args;
 pub mod chat;
 mod job;
 mod llama;
 pub mod manager;
+pub mod process;
+pub mod sd;
+pub mod video;
 
 use crate::error::{AppError, Result};
 use crate::models::{Format, Kind};
@@ -47,6 +51,13 @@ pub trait Adapter: Send + Sync {
     fn kinds(&self) -> &'static [Kind];
     fn formats(&self) -> &'static [Format];
     fn params(&self) -> Vec<Param>;
+    /// Nur bei Engines, die ein Modell geladen halten. Andere laufen pro Auftrag einmal.
+    fn server(&self) -> Option<&dyn Server>;
+    /// Sucht die Version in der Ausgabe von `--version`.
+    fn version(&self, output: &str) -> Option<String>;
+}
+
+pub trait Server: Send + Sync {
     fn command(&self, launch: &Launch) -> Result<Command>;
     /// Antwortet mit 200, sobald das Modell bereit ist.
     fn health_path(&self) -> &'static str;
@@ -57,10 +68,12 @@ pub struct AdapterInfo {
     id: &'static str,
     kinds: &'static [Kind],
     formats: &'static [Format],
+    /// Lässt sich ein Modell laden, oder startet die Engine erst beim Erzeugen?
+    loads: bool,
     params: Vec<Param>,
 }
 
-const ADAPTERS: &[&dyn Adapter] = &[&llama::Llama];
+const ADAPTERS: &[&dyn Adapter] = &[&llama::Llama, &sd::SdCli];
 
 pub fn describe() -> Vec<AdapterInfo> {
     ADAPTERS
@@ -69,6 +82,7 @@ pub fn describe() -> Vec<AdapterInfo> {
             id: a.id(),
             kinds: a.kinds(),
             formats: a.formats(),
+            loads: a.server().is_some(),
             params: a.params(),
         })
         .collect()

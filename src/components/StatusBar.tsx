@@ -54,9 +54,19 @@ function Log({ close }: { close: () => void }) {
 
 /** Immer sichtbar: Was ist geladen, und wie viel Speicher ist noch frei? */
 export function StatusBar() {
-  const { status, models, memory } = useStore();
+  const { status, video, models, memory } = useStore();
   const [log, setLog] = useState(false);
-  const name = models.find((m) => m.id === status.model_id)?.name ?? "";
+  const nameOf = (id: number | null) => models.find((m) => m.id === id)?.name ?? "";
+  const creating = video.phase === "running";
+  const name = nameOf(creating ? video.model_id : status.model_id);
+  const phase = creating ? (video.steps > 0 ? "ready" : "loading") : status.phase;
+  const text = creating
+    ? t(video.steps > 0 ? "engine.video" : "engine.loading", {
+        name,
+        step: video.step,
+        steps: video.steps,
+      })
+    : t(`engine.${status.phase}`, { name }) + (status.error ? `. ${errorText(status.error)}` : "");
 
   return (
     <>
@@ -65,11 +75,10 @@ export function StatusBar() {
           <Log close={() => setLog(false)} />
         </ErrorBoundary>
       )}
-      <footer className="status" data-phase={status.phase}>
+      <footer className="status" data-phase={phase}>
         <span className="heat" aria-hidden />
         <span className="status-text" role="status" title={name}>
-          {t(`engine.${status.phase}`, { name })}
-          {status.error && `. ${errorText(status.error)}`}
+          {text}
         </span>
         <button type="button" className="link" onClick={() => setLog(!log)}>
           {t("engine.log")}

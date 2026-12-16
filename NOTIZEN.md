@@ -139,7 +139,8 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 
 - Automatisch lokal in der vorhandenen Datenbank speichern, ohne Speichern-Knopf
 - Auch während einer laufenden Antwort regelmäßig sichern, damit nach einem Absturz möglichst wenig fehlt
-- Mehrere Chats in einer Liste: neu, öffnen, umbenennen, löschen, durchsuchen
+- Mehrere Chats in einer Liste: neu, öffnen, umbenennen, durchsuchen
+- Einzelne Chats löschen und alle auf einmal. „Verlauf leeren“ im offenen Chat gibt es schon.
 - Pro Chat mitspeichern: Systemprompt, Modell und Antwort-Einstellungen
 - Export als Datei, siehe „Chatverlauf exportieren“
 
@@ -207,3 +208,240 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 - Geht auch ohne gespeicherte Chats und könnte deshalb schon vorher gebaut werden
 
 **Mögliche Erweiterung:** Einzelne Antworten exportieren, später auch als Word oder PDF.
+
+## Videoerstellung
+
+**Vorgeschlagene Reihenfolge (16.12.2026):**
+
+1. Warteschlange mit Varianten, weil ein Clip bei 864 × 480 schon 7 bis 9 Minuten dauert
+2. Startbild-Vorschau, Stummschalten und Formatauswahl
+3. Entwurf und Endfassung, baut auf der Warteschlange auf
+4. Clip fortsetzen und als MP4 speichern
+5. Restzeit schätzen und Galerie (Galerie steht in `TODO.md`, Phase 4 und 5)
+
+„Warteschlange mit Varianten“ und „Entwurf und Endfassung“ sind unter „Ideen aus ComfyUI“ beschrieben.
+
+### Startbild als Vorschau anzeigen
+
+**Status:** gewünscht, noch nicht gebaut
+
+**Heute:** Nach der Auswahl steht rechts unter „Startbild“ nur der Dateiname. Ob es das richtige Bild ist, sieht man erst am fertigen Video.
+
+**Ziel:**
+
+- Ist ein Startbild gewählt, zeigt die App es dort als kleine Vorschau.
+- Das gilt auch, wenn das Bild über „Einstellungen übernehmen“ eingesetzt wurde.
+- Auch beim laufenden und beim fertigen Video ist das Startbild klein zu sehen. So erkennt man, aus welchem Bild ein Clip entstanden ist.
+
+**Zu beachten:**
+
+- Das Seitenverhältnis bleibt erhalten, auch bei Hochformat.
+- Die Oberfläche hat keinen Dateizugriff. Das Bild muss der Rust-Kern liefern, wie schon beim Video.
+- Fehlt die Datei inzwischen oder lässt sie sich nicht lesen, das statt der Vorschau anzeigen.
+- Bei neuen Videos ist der Pfad des Startbilds schon gespeichert. Bei Clips aus der ersten Fassung fehlt er, dort erscheint keine Vorschau.
+- Beim laufenden Video kennt die Oberfläche das Startbild noch nicht, der Status muss es mitliefern.
+
+### Video-Player: Ton per Klick stummschalten
+
+**Status:** gewünscht, noch nicht gebaut
+
+**Heute:** Das Lautsprecher-Symbol neben dem Lautstärkeregler ist nur eine Anzeige. Stumm geht es nur, indem man den Regler auf 0 zieht.
+
+**Ziel:**
+
+- Ein Klick auf das Symbol schaltet den Ton stumm, ein weiterer Klick wieder ein.
+- Beim Einschalten gilt wieder die Lautstärke von vorher.
+- Das wirkt sofort, auch während das Video läuft. Das Symbol zeigt, ob der Ton stumm ist.
+
+**Zu beachten:**
+
+- Wer bei stummem Ton den Regler bewegt, schaltet den Ton damit wieder ein.
+- Wurde der Regler selbst auf 0 gezogen, stellt der Klick die letzte Lautstärke über 0 wieder her.
+- Wie die Lautstärke gilt auch „stumm“ für alle Videos bis zum Beenden der App.
+- Das Symbol muss auch mit der Tastatur bedienbar sein.
+
+### Formatauswahl
+
+**Status:** vorgeschlagen, noch nicht gebaut
+
+**Heute:** Breite und Höhe werden als Zahlen eingetippt. Man muss wissen, welche Werte zum Modell passen.
+
+**Ziel:** Form und Größe mit je einem Klick wählen, die App trägt Breite und Höhe ein.
+
+| | Quer (wie YouTube) | Hoch (wie TikTok) | Quadrat |
+|---|---|---|---|
+| **Klein**, zum Testen | 608 × 352 | 352 × 608 | 448 × 448 |
+| **Mittel** | 864 × 480 | 480 × 864 | 640 × 640 |
+| **Groß**, langsam | 1120 × 640 | 640 × 1120 | 832 × 832 |
+
+**Zu beachten:**
+
+- **Entschieden:** Die Zahlenfelder für Breite und Höhe bleiben vorerst sichtbar. Die Knöpfe kommen nur dazu und füllen sie aus.
+- Alle Werte sind Vielfache von 32, sonst rundet die Engine.
+- Passende Größen hängen vom Modell ab und gehören deshalb in `templates.json`.
+- Mit Startbild das Format vorschlagen, das am besten zum Bild passt. Vorher prüfen, was die Engine mit einem abweichenden Startbild macht (zuschneiden oder verzerren).
+
+### Clip fortsetzen
+
+**Status:** vorgeschlagen, noch nicht gebaut
+
+**Ziel:** Ein Knopf am fertigen Video nimmt das letzte Bild als Startbild für den nächsten Clip. So entstehen längere Szenen aus kurzen Stücken.
+
+**Zu beachten:**
+
+- Das Bild muss dafür als Datei gespeichert werden. Es gehört in den Datenordner, nicht ins Projekt.
+- Bewegung und Ton gehen nicht nahtlos weiter, und die Qualität kann mit jedem Stück nachlassen.
+
+**Mögliche Erweiterung:** Die Stücke zu einem Video zusammenfügen.
+
+### Als MP4 speichern
+
+**Status:** vorgeschlagen, noch nicht gebaut
+
+**Heute:** Videos liegen als AVI vor. Das ist groß und lässt sich schlecht verschicken.
+
+**Ziel:** „Als MP4 speichern“ am fertigen Video, mit Ton. Das Original bleibt erhalten.
+
+**Zu beachten:** Muss offline und möglichst ohne großes Zusatzprogramm gehen. Zuerst prüfen, ob WebView2 oder Windows selbst das kann.
+
+### Restzeit schätzen
+
+**Status:** vorgeschlagen, noch nicht gebaut
+
+**Ziel:** Vor dem Start und während der Erstellung anzeigen, wie lange es ungefähr dauert, gelernt aus den bisherigen Clips mit demselben Modell.
+
+**Zu beachten:** Auflösung, Länge, Schritte und Ladezeit zählen einzeln. Ohne passende Clips nichts anzeigen statt zu raten.
+
+## Leistung und Hardware
+
+### Engine-Grenzen an die Hardware anpassen
+
+**Status:** gewünscht, noch nicht gebaut
+
+**Heute:** Die Grenzen stehen fest im Code und gelten auf jedem PC gleich. Gemessen sind sie nur auf einem Gerät (16 Kerne, 12 GB VRAM, 64 GB RAM) und nur mit Text.
+
+| Grenze | Fester Wert | Stelle |
+|---|---|---|
+| CPU | höchstens 75 % | `CPU_PERCENT` in `job.rs` |
+| Priorität auf CPU und Grafikkarte | eine Stufe niedriger | `job.rs` |
+| Freier VRAM bei Video | 1 GB | `--max-vram -1` in `sd.rs` |
+| Freier VRAM bei Text | 1 GB | `RESERVE` in `suggest.rs` |
+| Freier RAM bei Video | ein Achtel, mindestens 4 GB | `ram_budget` in `hardware.rs` |
+
+**Warum das nicht überall passt:**
+
+- Kleine PCs: Bei 4 Kernen lassen 75 % nur einen Kern frei. Bei 8 GB RAM sind 4 GB Reserve die Hälfte.
+- Kleine Grafikkarten: 1 GB ist bei 6 GB VRAM viel, bei 24 GB wenig.
+- Mehrere Grafikkarten oder ein Monitor an der integrierten Grafik: Dann braucht die Karte fürs Rechnen kaum Reserve.
+- Reine KI-PCs: Dort soll die Engine alles nutzen dürfen.
+
+**Ziel:**
+
+- Die App schlägt die Grenzen aus der erkannten Hardware vor.
+- In den Einstellungen lassen sie sich ändern, z. B. mit den Stufen „Sparsam“, „Ausgewogen“ und „Volle Leistung“ und eigenen Werten für Erfahrene.
+- Gespeichert wird nur die eigene Wahl. Vorschläge passen sich so neuer Hardware an.
+
+**Zu beachten:** Auf unterschiedlicher Hardware testen, auch mit AMD und Intel. Die Werte auch bei Video messen, nicht nur bei Text.
+
+## Ideen aus ComfyUI
+
+**Status:** Ideensammlung, nichts davon beschlossen oder gebaut (16.12.2026). Vorbild ist [ComfyUI](https://github.com/Comfy-Org/ComfyUI) 0.49.1, nach Doku und README, nicht selbst getestet.
+
+**Leitlinie:** AnvilAI bleibt einfach und offline. Übernommen wird der Nutzen, nicht die Node-Oberfläche. Was in Phase 4 und 5 geht, hängt davon ab, was `sd-server` kann (Phase 0 in `TODO.md`).
+
+### Zuerst interessant
+
+#### Einstellungen in der Datei speichern
+
+**Vorbild:** Ein erzeugtes Bild oder Video ins Fenster ziehen, und der ganze Ablauf samt Seed ist wieder da.
+
+**Für AnvilAI:**
+
+- Prompt, Seed, Parameter, Modell und Engine-Version zusätzlich zur Datenbank in die Bild- oder Videodatei schreiben
+- Datei ins Fenster ziehen stellt die Einstellungen wieder her, auch auf einem anderen PC
+- Fehlt das Modell, klar sagen, welches gebraucht wird
+
+**Zu beachten:** Wer die Datei weitergibt, gibt auch den Prompt weiter. Deshalb beim Export „ohne Einstellungen“ anbieten.
+
+**Heute:** Bei Videos stehen die Angaben in einer JSON-Datei daneben, „Einstellungen übernehmen“ setzt sie wieder ein. Es fehlen die Angaben in der Videodatei selbst und das Hineinziehen.
+
+**Passt zu:** Phase 4, „Einstellungen eines Bildes erneut verwenden“
+
+#### Fertige Vorlagen
+
+**Vorbild:** Vorlagen-Bibliothek mit startklaren Abläufen und Vorschaubild.
+
+**Für AnvilAI:**
+
+- Vorlagen nach Aufgabe, z. B. „Foto“, „Illustration“, „Bild animieren“, mit passenden Parametern
+- Anzeigen, welche Modellart und welche Teile fehlen. Heruntergeladen wird nichts.
+- Eigene Einstellungen als Vorlage speichern, als Datei weitergeben und einlesen
+- Als Daten ablegen, nicht im Code, wie schon `templates.json`
+
+#### Warteschlange mit Varianten
+
+**Vorbild:** Aufträge einreihen und nebenbei weiterarbeiten.
+
+**Für AnvilAI, zusätzlich zur geplanten Job-Queue:**
+
+- Mehrere Seeds oder Werte auf einmal einreihen und nebeneinander vergleichen
+- Reihenfolge ändern, anhalten, einzelne Aufträge löschen
+
+#### Entwurf und Endfassung
+
+**Vorbild:** In der H3-Anleitung zuerst klein testen, dann in voller Größe erzeugen.
+
+**Für AnvilAI:**
+
+- Umschalter „Entwurf“ (kleine Auflösung, wenige Schritte) und „Endfassung“
+- Knopf „In voller Qualität erzeugen“ am Entwurf
+
+**Zu beachten:** Bei anderer Auflösung entsteht trotz gleichem Seed meist ein anderes Bild. Näher am Entwurf bleibt es, wenn dieser hochskaliert und leicht überarbeitet wird.
+
+### Später
+
+#### Features verketten
+
+**Vorbild:** Ergebnisse direkt weiterverarbeiten, z. B. Bild erzeugen, animieren, Ton ergänzen.
+
+**Für AnvilAI:** Knöpfe am Ergebnis wie „Animieren“, „Hochskalieren“ oder „Bearbeiten“ statt eines Node-Editors. Danach eventuell gespeicherte Abläufe aus mehreren Schritten.
+
+**Passt zu:** „Workflows“ in Abschnitt 5 von `TODO.md`
+
+#### Bilder gezielt bearbeiten
+
+- Bereich markieren und ersetzen (Inpainting)
+- Bild über den Rand hinaus erweitern (Outpainting)
+- Hintergrund entfernen
+- Hochskalieren
+
+#### Ergebnis genauer steuern
+
+- LoRAs auswählen und ihre Stärke einstellen
+- Pose, Tiefe oder Umrisse aus einem Bild vorgeben (ControlNet)
+- Referenzbilder, damit Figuren und Stil gleich bleiben
+- Bei Videos Start- und Endbild festlegen
+
+#### Nur Geändertes neu berechnen
+
+**Vorbild:** Nach einer Änderung läuft nur der betroffene Teil neu.
+
+**Für AnvilAI:** Bei gleichem Prompt den Schritt des Text-Encoders überspringen. Geht nur, wenn die Engine es unterstützt.
+
+#### Assistent für Einstellungen
+
+**Vorbild:** Comfy Agent plant und baut Abläufe nach einer Beschreibung.
+
+**Für AnvilAI:** Ein lokales Textmodell verbessert Prompts oder schlägt Einstellungen vor, ganz ohne Cloud. Der User bestätigt jede Änderung.
+
+**Zu beachten:** Es läuft nur eine schwere Engine gleichzeitig. Ein Wechsel zwischen Text- und Bildmodell kostet Ladezeit.
+
+#### Musik, Sprache und 3D
+
+**Vorbild:** ComfyUI erzeugt auch Songs, Sprache und 3D-Modelle. Für AnvilAI erst nach Text, Bild und Video, jeweils über eine eigene Engine.
+
+### Bewusst nicht übernehmen
+
+- **Node-Editor als Hauptansicht:** mächtig, aber für Einsteiger unübersichtlich
+- **Kostenpflichtige Cloud-Modelle:** widersprechen dem Offline-Grundsatz
+- **Erweiterungen mit fremdem Code:** Sicherheitsrisiko. Neue Möglichkeiten kommen über Engines und Vorlagen.

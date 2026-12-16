@@ -246,7 +246,16 @@ function ModelDetails({ model }: { model: Model }) {
 
       {blocked && <p className="hint">{blocked}</p>}
 
-      {adapter && !model.missing && (
+      {adapter && !adapter.loads && !model.missing && (
+        <div className="hint">
+          <p>{t("models.onDemand")}</p>
+          <button type="button" className="primary" onClick={() => go("video")}>
+            {t("models.toVideo")}
+          </button>
+        </div>
+      )}
+
+      {adapter?.loads && !model.missing && (
         <section>
           <h3>{t("models.params")}</h3>
           {active && (

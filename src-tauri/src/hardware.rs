@@ -38,6 +38,13 @@ pub struct Memory {
 }
 
 impl Memory {
+    /// RAM, den eine Engine belegen darf, ohne dass Windows auslagern muss. Frei bleibt
+    /// ein Achtel, mindestens 4 GB. Unter 2 GB geht es nicht, sonst startet kein Modell.
+    pub fn ram_budget(&self) -> u64 {
+        let reserve = (self.ram_total / 8).max(4 << 30);
+        self.ram_free.saturating_sub(reserve).max(2 << 30)
+    }
+
     /// Freier Speicher, wenn die laufende Engine beendet wäre. `before` wurde direkt
     /// vor ihrem Start gemessen. Windows verrät nicht, wie viel VRAM ein Prozess belegt.
     pub fn without_engine(mut self, before: &Memory) -> Memory {
@@ -144,6 +151,22 @@ pub fn memory(profile: &Profile) -> Result<Memory> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn some_ram_stays_free() {
+        let budget = |total: u64, free: u64| {
+            let memory = Memory {
+                ram_total: total << 30,
+                ram_free: free << 30,
+                vram_total: 0,
+                vram_free: None,
+            };
+            memory.ram_budget() >> 30
+        };
+        assert_eq!(budget(64, 40), 32);
+        assert_eq!(budget(16, 10), 6);
+        assert_eq!(budget(8, 3), 2);
+    }
 
     #[test]
     fn running_engine_does_not_count_as_used() {

@@ -8,6 +8,7 @@ mod models;
 mod offline;
 
 use engine::manager::{Manager, local_client};
+use engine::{process::Log, video::Jobs};
 use error::{AppError, Result};
 use rusqlite::Connection;
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ pub struct App {
     data_dir: PathBuf,
     db: Mutex<Connection>,
     engine: Manager,
+    video: Arc<Jobs>,
     /// Freier Speicher direkt vor dem letzten Start der Engine.
     memory_before: Mutex<Option<hardware::Memory>>,
     http: reqwest::Client,
@@ -46,10 +48,22 @@ fn setup(handle: tauri::AppHandle) -> Result<App> {
     let logs = data_dir.join("logs");
     std::fs::create_dir_all(&logs)?;
     let db = db::open(&data_dir.join("anvilai.db"))?;
+    // Beide Engines laufen nie gleichzeitig und teilen sich das sichtbare Protokoll.
+    let log = Log::default();
+    let video_handle = handle.clone();
     Ok(App {
         db: Mutex::new(db),
+        video: Arc::new(Jobs::new(
+            data_dir.join("videos"),
+            logs.join("video.log"),
+            log.clone(),
+            Box::new(move |status| {
+                let _ = video_handle.emit("video-status", status);
+            }),
+        )),
         engine: Manager::new(
             logs.join("engine.log"),
+            log,
             Box::new(move |status| {
                 let _ = handle.emit("engine-status", status);
             }),
@@ -98,12 +112,21 @@ pub fn run() {
             commands::unload_model,
             commands::send_chat,
             commands::stop_chat,
+            commands::create_video,
+            commands::stop_video,
+            commands::video_status,
+            commands::list_videos,
+            commands::read_video,
+            commands::show_video,
+            commands::missing_files,
         ])
         .build(tauri::generate_context!())
         .expect("AnvilAI konnte nicht starten")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                app.state::<Arc<App>>().engine.stop();
+                let app = app.state::<Arc<App>>();
+                app.engine.stop();
+                app.video.stop();
             }
         });
 }

@@ -1,5 +1,6 @@
-use super::{Adapter, Launch, Param, Scope};
-use crate::error::{AppError, Result};
+use super::args::Rules;
+use super::{Adapter, Launch, Param, Scope, Server};
+use crate::error::Result;
 use crate::models::{Format, Kind};
 use crate::offline;
 use serde_json::Value;
@@ -7,34 +8,22 @@ use std::process::Command;
 
 pub struct Llama;
 
-/// Diese Optionen setzt die App selbst. Sie halten die Engine lokal und geschützt.
-const RESERVED: &[&str] = &[
-    "-m",
-    "--model",
-    "--host",
-    "--port",
-    "--api-key",
-    "--api-key-file",
-];
-
-/// Optionen, die etwas herunterladen, fremde Rechner einbinden oder Werkzeuge mit
-/// Netzzugriff freischalten. Geprüft wird auf Namensteile, damit auch neue Varianten auffallen.
-const NETWORK_PARTS: &[&str] = &[
-    "url", "hf", "docker", "rpc", "mcp", "proxy", "tools", "agent",
-];
-const NETWORK_SHORT: &[&str] = &["-mu", "-mmu", "-dr", "-ag"];
-
-fn uses_network(arg: &str) -> bool {
-    let name = arg
-        .split('=')
-        .next()
-        .unwrap_or("")
-        .to_lowercase()
-        .replace('_', "-");
-    name.starts_with('-')
-        && (NETWORK_SHORT.contains(&name.as_str())
-            || NETWORK_PARTS.iter().any(|part| name.contains(part)))
-}
+/// Gesperrt ist, was die Engine lokal und geschützt hält, etwas herunterlädt, fremde
+/// Rechner einbindet oder Werkzeuge mit Netzzugriff freischaltet.
+const RULES: Rules = Rules {
+    reserved: &[
+        "-m",
+        "--model",
+        "--host",
+        "--port",
+        "--api-key",
+        "--api-key-file",
+    ],
+    network_parts: &[
+        "url", "hf", "docker", "rpc", "mcp", "proxy", "tools", "agent",
+    ],
+    network_short: &["-mu", "-mmu", "-dr", "-ag"],
+};
 
 impl Adapter for Llama {
     fn id(&self) -> &'static str {
@@ -46,8 +35,14 @@ impl Adapter for Llama {
     fn formats(&self) -> &'static [Format] {
         &[Format::Gguf]
     }
-    fn health_path(&self) -> &'static str {
-        "/health"
+    fn server(&self) -> Option<&dyn Server> {
+        Some(self)
+    }
+    fn version(&self, output: &str) -> Option<String> {
+        output
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("version:"))
+            .map(|v| v.trim().to_string())
     }
 
     fn params(&self) -> Vec<Param> {
@@ -79,6 +74,12 @@ impl Adapter for Llama {
             number("max_tokens", Scope::Generate, 1.0, None, 1.0, false),
         ]
     }
+}
+
+impl Server for Llama {
+    fn health_path(&self) -> &'static str {
+        "/health"
+    }
 
     fn command(&self, launch: &Launch) -> Result<Command> {
         let mut cmd = Command::new(launch.exe);
@@ -106,43 +107,10 @@ impl Adapter for Llama {
             }
         }
         if let Some(extra) = launch.params.get("extra_args").and_then(Value::as_str) {
-            let args = split_args(extra)?;
-            if let Some(a) = args
-                .iter()
-                .find(|a| RESERVED.contains(&a.split('=').next().unwrap_or("")))
-            {
-                return Err(AppError::new("reserved_argument", a));
-            }
-            if let Some(a) = args.iter().find(|a| uses_network(a)) {
-                return Err(AppError::new("network_argument", a));
-            }
-            cmd.args(args);
+            cmd.args(RULES.parse(extra)?);
         }
         Ok(cmd)
     }
-}
-
-/// Trennt an Leerzeichen, Anführungszeichen halten Teile zusammen.
-/// Backslashes bleiben unverändert, weil sie in Windows-Pfaden vorkommen.
-fn split_args(text: &str) -> Result<Vec<String>> {
-    let mut out = Vec::new();
-    let mut current: Option<String> = None;
-    let mut quoted = false;
-    for c in text.chars() {
-        match c {
-            '"' => {
-                quoted = !quoted;
-                current.get_or_insert_default();
-            }
-            c if c.is_whitespace() && !quoted => out.extend(current.take()),
-            c => current.get_or_insert_default().push(c),
-        }
-    }
-    if quoted {
-        return Err(AppError::new("unclosed_quote", text));
-    }
-    out.extend(current);
-    Ok(out)
 }
 
 #[cfg(test)]

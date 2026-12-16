@@ -11,6 +11,8 @@ interface FieldProps {
 }
 
 const label = (key: string) => (has(`param.${key}`) ? t(`param.${key}`) : key);
+const clearText = (key: string) =>
+  has(`param.${key}.clear`) ? `param.${key}.clear` : "param.clear";
 
 function Field({ param, own, suggested, save }: FieldProps) {
   const id = useId();
@@ -37,7 +39,7 @@ function Field({ param, own, suggested, save }: FieldProps) {
         {isOwn ? (
           <button type="button" className="link" onClick={() => save(null)}>
             <RotateCcw size={12} aria-hidden />
-            {t(suggested != null ? "param.reset" : "param.clear")}
+            {t(suggested != null ? "param.reset" : clearText(param.key))}
           </button>
         ) : (
           suggested != null && <span className="muted small">{t("param.suggested")}</span>

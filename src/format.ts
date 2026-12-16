@@ -13,4 +13,12 @@ export function count(n: number): string {
   return number.format(n);
 }
 
+/** 75 wird zu „1:15“. */
+export function clock(seconds: number): string {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
 export const decimal = (n: number) => number.format(n);

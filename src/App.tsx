@@ -3,6 +3,7 @@ import {
   Film,
   Image as ImageIcon,
   Images,
+  Info,
   type LucideIcon,
   MessageSquare,
   Settings,
@@ -14,9 +15,11 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { StatusBar } from "./components/StatusBar";
 import { errorText, t } from "./i18n";
 import { ChatPage, type Turn } from "./pages/ChatPage";
-import { GalleryPage, MediaPage } from "./pages/MediaPage";
+import { InfoPage } from "./pages/InfoPage";
+import { GalleryPage, ImagePage } from "./pages/MediaPage";
 import { ModelsPage } from "./pages/ModelsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { type VideoDraft, VideoPage } from "./pages/VideoPage";
 import { type Page, useStore } from "./state";
 
 const NAV: [Page, LucideIcon][] = [
@@ -25,14 +28,21 @@ const NAV: [Page, LucideIcon][] = [
   ["video", Film],
   ["gallery", Images],
   ["models", Box],
+  ["info", Info],
   ["settings", Settings],
 ];
 
 export function App() {
   const { page, go, error, clearError, notice, say } = useStore();
-  // Liegt hier, damit der Verlauf einen Seitenwechsel übersteht.
+  // Liegt hier, damit Verlauf und Entwürfe einen Seitenwechsel überstehen.
   const [turns, setTurns] = useState<Turn[]>([]);
   const [system, setSystem] = useState("");
+  const [draft, setDraft] = useState<VideoDraft>({
+    prompt: "",
+    image: null,
+    shown: null,
+    volume: 0.3,
+  });
 
   return (
     <div className="app">
@@ -85,10 +95,11 @@ export function App() {
           {page === "chat" && (
             <ChatPage turns={turns} setTurns={setTurns} system={system} setSystem={setSystem} />
           )}
-          {page === "image" && <MediaPage kind="image" />}
-          {page === "video" && <MediaPage kind="video" />}
+          {page === "image" && <ImagePage />}
+          {page === "video" && <VideoPage draft={draft} setDraft={setDraft} />}
           {page === "gallery" && <GalleryPage />}
           {page === "models" && <ModelsPage />}
+          {page === "info" && <InfoPage />}
           {page === "settings" && <SettingsPage />}
         </ErrorBoundary>
       </main>

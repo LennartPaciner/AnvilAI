@@ -1,21 +1,17 @@
 //! Startet, überwacht und beendet die Engine. Es läuft immer höchstens eine.
 
-use super::{Adapter, Launch, job::Job};
+use super::process::{self, Log, Running, lock};
+use super::{Adapter, Launch, Server, job::Job};
 use crate::error::{AppError, Result};
 use serde::Serialize;
 use serde_json::{Map, Value};
-use std::collections::VecDeque;
-use std::fs::File;
-use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Stdio};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::process::Stdio;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
-
-const LOG_LINES: usize = 300;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -35,19 +31,6 @@ pub struct Status {
     pub error: Option<AppError>,
 }
 
-struct Running {
-    child: Child,
-    _job: Job,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        // Warten, damit der Speicher frei ist, bevor das nächste Modell lädt.
-        let _ = self.child.wait();
-    }
-}
-
 #[derive(Clone)]
 pub struct Endpoint {
     pub url: String,
@@ -62,7 +45,6 @@ struct Inner {
     generation: u64,
 }
 
-type Log = Arc<Mutex<VecDeque<String>>>;
 type Listener = Box<dyn Fn(&Status) + Send + Sync>;
 
 pub struct Manager {
@@ -71,10 +53,6 @@ pub struct Manager {
     log_file: PathBuf,
     http: reqwest::Client,
     on_change: Listener,
-}
-
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Verwirft Systemproxy und Weiterleitungen: Anfragen bleiben auf diesem Gerät.
@@ -92,25 +70,8 @@ fn random_key() -> Result<String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn capture(stream: impl Read + Send + 'static, log: Log, file: Arc<Mutex<File>>) {
-    std::thread::spawn(move || {
-        let mut reader = BufReader::new(stream);
-        let mut line = Vec::new();
-        while matches!(reader.read_until(b'\n', &mut line), Ok(n) if n > 0) {
-            let text = String::from_utf8_lossy(&line).trim_end().to_string();
-            line.clear();
-            let _ = writeln!(lock(&file), "{text}");
-            let mut log = lock(&log);
-            if log.len() == LOG_LINES {
-                log.pop_front();
-            }
-            log.push_back(text);
-        }
-    });
-}
-
 impl Manager {
-    pub fn new(log_file: PathBuf, on_change: Listener) -> Self {
+    pub fn new(log_file: PathBuf, log: Log, on_change: Listener) -> Self {
         Self {
             inner: Mutex::new(Inner {
                 running: None,
@@ -123,7 +84,7 @@ impl Manager {
                 },
                 generation: 0,
             }),
-            log: Log::default(),
+            log,
             log_file,
             http: local_client(),
             on_change,
@@ -168,7 +129,7 @@ impl Manager {
     /// Startet die Engine und kehrt sofort zurück. Danach muss `watch` laufen.
     pub fn start(
         &self,
-        adapter: &dyn Adapter,
+        server: &dyn Server,
         exe: &Path,
         model_id: i64,
         model: &Path,
@@ -178,11 +139,10 @@ impl Manager {
         inner.generation += 1;
         inner.running = None;
         inner.endpoint = None;
-        lock(&self.log).clear();
         inner.status.model_id = Some(model_id);
         inner.status.params = params.clone();
 
-        match self.spawn(adapter, exe, model, params) {
+        match self.spawn(server, exe, model, params) {
             Ok((running, endpoint)) => {
                 inner.running = Some(running);
                 inner.endpoint = Some(endpoint);
@@ -198,40 +158,23 @@ impl Manager {
 
     fn spawn(
         &self,
-        adapter: &dyn Adapter,
+        server: &dyn Server,
         exe: &Path,
         model: &Path,
         params: &Map<String, Value>,
     ) -> Result<(Running, Endpoint)> {
         let port = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
         let key = random_key()?;
-        let mut command = adapter.command(&Launch {
+        let command = server.command(&Launch {
             exe,
             model,
             params,
             port,
             key: &key,
         })?;
-        // Pro Start eine frische Datei, so sammelt sich nichts an.
-        let file = Arc::new(Mutex::new(File::create(&self.log_file)?));
-        let mut child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .creation_flags(CREATE_NO_WINDOW.0)
-            .spawn()
-            .map_err(|e| AppError::new("engine_start", format!("{}: {e}", exe.display())))?;
-        let job = match Job::attach(&child) {
-            Ok(job) => job,
-            Err(e) => {
-                let _ = child.kill();
-                return Err(e);
-            }
-        };
-        capture(child.stdout.take().unwrap(), self.log.clone(), file.clone());
-        capture(child.stderr.take().unwrap(), self.log.clone(), file);
+        let running = process::spawn(command, exe, &self.log, &self.log_file, Arc::new(|_, _| {}))?;
         Ok((
-            Running { child, _job: job },
+            running,
             Endpoint {
                 url: format!("http://127.0.0.1:{port}"),
                 key,
@@ -277,7 +220,7 @@ impl Manager {
 }
 
 /// Fragt die Version ab. Das führt das Programm aus, also erst nach Zustimmung aufrufen.
-pub fn probe_version(exe: &Path) -> Result<String> {
+pub fn probe_version(adapter: &dyn Adapter, exe: &Path) -> Result<String> {
     let err = |e: String| AppError::new("engine_invalid", e);
     let mut child = std::process::Command::new(exe)
         .arg("--version")
@@ -296,10 +239,8 @@ pub fn probe_version(exe: &Path) -> Result<String> {
                 String::from_utf8_lossy(&out.stdout),
                 String::from_utf8_lossy(&out.stderr)
             );
-            return text
-                .lines()
-                .find_map(|l| l.trim().strip_prefix("version:"))
-                .map(|v| v.trim().to_string())
+            return adapter
+                .version(&text)
                 .ok_or_else(|| err(exe.display().to_string()));
         }
         std::thread::sleep(Duration::from_millis(100));

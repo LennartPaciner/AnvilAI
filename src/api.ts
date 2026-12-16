@@ -16,6 +16,8 @@ import type {
   ScanReport,
   Suggestion,
   Values,
+  Video,
+  VideoStatus,
 } from "./types";
 
 /** Einzige Stelle, an der die Oberfläche mit dem Rust-Kern spricht. */
@@ -57,6 +59,17 @@ export const api = {
     return invoke<void>("send_chat", { messages, events });
   },
   stopChat: () => invoke<void>("stop_chat"),
+
+  createVideo: (id: number, prompt: string, image: string | null) =>
+    invoke<void>("create_video", { id, prompt, image }),
+  stopVideo: () => invoke<void>("stop_video"),
+  videoStatus: () => invoke<VideoStatus>("video_status"),
+  onVideoStatus: (handler: (status: VideoStatus) => void) =>
+    listen<VideoStatus>("video-status", (e) => handler(e.payload)),
+  videos: () => invoke<Video[]>("list_videos"),
+  readVideo: (name: string) => invoke<ArrayBuffer>("read_video", { name }),
+  showVideo: (name: string) => invoke<void>("show_video", { name }),
+  missingFiles: (paths: string[]) => invoke<string[]>("missing_files", { paths }),
 
   pickFolder: () => open({ directory: true }),
   pickFile: (name: string, extensions: string[]) => open({ filters: [{ name, extensions }] }),

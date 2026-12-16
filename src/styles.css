@@ -178,7 +178,7 @@ button.link:hover {
   background: none;
   text-decoration: underline;
 }
-input:not([type="radio"]),
+input:not([type="radio"], [type="range"]),
 select,
 textarea {
   width: 100%;
@@ -297,6 +297,7 @@ dd {
   padding: 12px;
   border-radius: 6px;
   background: var(--raised);
+  overflow-wrap: anywhere;
 }
 .banner {
   display: flex;
@@ -486,6 +487,32 @@ meter::-webkit-meter-optimum-value {
   max-width: 220px;
 }
 
+/* Info */
+.tab[aria-current] {
+  border-color: var(--strong);
+  background: var(--raised);
+  font-weight: 600;
+}
+.guide ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+}
+.guide-model {
+  flex-direction: column;
+  align-items: stretch;
+}
+.guide-links {
+  display: grid;
+  gap: 8px;
+}
+.guide-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* Chat */
 .chat {
   display: flex;
@@ -553,4 +580,106 @@ meter::-webkit-meter-optimum-value {
   padding: 20px;
   overflow: auto;
   border-left: 1px solid var(--line);
+}
+
+/* Video */
+.stage {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+section.stage {
+  gap: 4px;
+}
+.stage-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.stage progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--strong);
+}
+.player {
+  display: grid;
+  gap: 8px;
+}
+.player canvas {
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto;
+  border-radius: 8px;
+  background: var(--raised);
+}
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.player-bar input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--strong);
+}
+.player-bar .volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.player-bar .volume input {
+  flex: none;
+  width: 80px;
+}
+.player-bar .volume span {
+  width: 38px;
+  text-align: right;
+}
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.lora {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lora input {
+  flex: none;
+  width: 64px;
+}
+.row > .video-row {
+  flex: 1;
+  min-width: 0;
+}
+.video-row {
+  align-self: stretch;
+  justify-content: flex-start;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+.video-row[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface);
+}
+.composer-hint {
+  width: calc(100% - 48px);
+  max-width: 760px;
+  margin: 0 auto 12px;
 }

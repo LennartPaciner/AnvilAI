@@ -4,6 +4,7 @@
 use super::{FileInfo, Kind};
 use crate::error::{AppError, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::path::Path;
 
 const BUILT_IN: &str = include_str!("../../resources/templates.json");
@@ -19,6 +20,9 @@ pub struct Template {
     /// Rollen, die dieses Modell zusätzlich braucht.
     #[serde(default)]
     pub needs: Vec<String>,
+    /// Startwerte zum Erzeugen, Namen wie in den Parametern des Adapters.
+    #[serde(default)]
+    pub defaults: Map<String, Value>,
     #[serde(rename = "match")]
     pub rule: Rule,
 }
@@ -65,6 +69,9 @@ pub struct Detection {
     pub role: Option<String>,
     pub label: Option<String>,
     pub needs: Vec<String>,
+    /// Fehlt bei Einträgen, die vor der Videofunktion eingelesen wurden.
+    #[serde(default)]
+    pub defaults: Map<String, Value>,
 }
 
 impl Rule {
@@ -111,12 +118,14 @@ pub fn detect(info: &FileInfo, templates: &[Template]) -> Detection {
                 .filter(|role| !included(info, role))
                 .cloned()
                 .collect(),
+            defaults: t.defaults.clone(),
         },
         None => Detection {
             kind: Kind::Unknown,
             role: None,
             label: None,
             needs: vec![],
+            defaults: Map::new(),
         },
     }
 }
@@ -164,6 +173,34 @@ mod tests {
         assert_eq!(vae.role.as_deref(), Some("vae"));
         let lora = by_tensors(&["double_blocks.0.img_attn.qkv.lora_A.weight"]);
         assert_eq!(lora.role.as_deref(), Some("lora"));
+    }
+
+    #[test]
+    fn recognises_minimax_h3_and_its_parts() {
+        let main = by_tensors(&["video_patch_proj.weight", "audio_patch_proj.weight"]);
+        assert_eq!(main.kind, Kind::Video);
+        assert_eq!(main.needs, ["llm", "vae", "audio_vae"]);
+        assert_eq!(main.defaults["fps"], 24);
+        let role = |names: &[&str]| by_tensors(names).role;
+        let encoder = [
+            "model.layers.0.self_attn.q_proj.weight",
+            "model.embed_tokens.weight",
+            "visual.deepstack_merger_list.0.norm.weight",
+        ];
+        assert_eq!(role(&encoder).as_deref(), Some("llm"));
+        // Dieses Format liest die Engine nicht, also nicht als passendes Teil anbieten.
+        let nvfp4 = [&encoder[..], &["model.layers.0.mlp.up_proj.weight_scale_2"]].concat();
+        assert_eq!(role(&nvfp4).as_deref(), Some("unsupported"));
+        let video = role(&[
+            "decoder.register_tokens",
+            "encoder.down.0.x",
+            "latents_mean",
+        ]);
+        assert_eq!(video.as_deref(), Some("vae"));
+        let audio = role(&["dec_in_proj.weight", "decoder.conv_pre.weight"]);
+        assert_eq!(audio.as_deref(), Some("audio_vae"));
+        let lora = role(&["diffusion_model.blocks.0.attn.qkv_proj.lora_A.weight"]);
+        assert_eq!(lora.as_deref(), Some("lora"));
     }
 
     #[test]

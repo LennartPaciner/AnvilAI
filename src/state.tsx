@@ -18,9 +18,10 @@ import type {
   Hardware,
   Memory,
   Model,
+  VideoStatus,
 } from "./types";
 
-export type Page = "chat" | "image" | "video" | "gallery" | "models" | "settings";
+export type Page = "chat" | "image" | "video" | "gallery" | "models" | "info" | "settings";
 export type Theme = "system" | "light" | "dark";
 
 export interface Question {
@@ -40,6 +41,7 @@ interface Store {
   hardware: Hardware | null;
   memory: Memory | null;
   status: EngineStatus;
+  video: VideoStatus;
   theme: Theme;
   setTheme: (theme: Theme) => void;
   selected: number | null;
@@ -75,6 +77,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     phase: "idle",
     model_id: null,
     params: {},
+    error: null,
+  });
+  const [video, setVideo] = useState<VideoStatus>({
+    phase: "idle",
+    model_id: null,
+    prompt: "",
+    step: 0,
+    steps: 0,
+    started: 0,
+    file: null,
     error: null,
   });
   const [theme, applyTheme] = useState<Theme>("system");
@@ -118,11 +130,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setInfo(await api.appInfo());
       applyTheme((await api.getSetting<Theme>("theme")) ?? "system");
       setStatus(await api.status());
+      setVideo(await api.videoStatus());
       await checkHardware();
     });
-    const listening = api.onStatus(setStatus);
+    const listening = [api.onStatus(setStatus), api.onVideoStatus(setVideo)];
     return () => {
-      void listening.then((stop) => stop());
+      for (const l of listening) void l.then((stop) => stop());
     };
   }, [run, checkHardware]);
 
@@ -159,6 +172,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       hardware,
       memory,
       status,
+      video,
       theme,
       setTheme,
       selected,
@@ -181,6 +195,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       hardware,
       memory,
       status,
+      video,
       theme,
       setTheme,
       selected,

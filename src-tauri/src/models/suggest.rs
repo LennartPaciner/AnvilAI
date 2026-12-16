@@ -110,6 +110,7 @@ pub fn suggest(model: &Model, all: &[Model], memory: &Memory) -> Suggestion {
     let vram = memory.vram_free.unwrap_or(memory.vram_total);
     let both = vram.saturating_add(memory.ram_free);
     let mut context = None;
+    params.extend(model.detection.defaults.clone());
 
     if model.kind == Kind::Text && model.info.format == Format::Gguf {
         let limit = model.info.number("context_length");
@@ -206,6 +207,7 @@ mod tests {
                 role: None,
                 label: None,
                 needs: vec![],
+                defaults: Map::new(),
             },
             kind_override: None,
             kind: Kind::Text,
