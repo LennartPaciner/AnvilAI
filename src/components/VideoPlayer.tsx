@@ -4,16 +4,16 @@ import { api } from "../api";
 import { type Clip, parseAvi } from "../avi";
 import { decimal } from "../format";
 import { t } from "../i18n";
+import { grab, loudness, type Sound, setVolume, toggleMute } from "../sound";
 
 interface Props {
   name: string;
-  /** Von 0 bis 1. */
-  volume: number;
-  setVolume: (volume: number) => void;
+  sound: Sound;
+  setSound: (change: (sound: Sound) => Sound) => void;
 }
 
 /** Spielt ein Video aus dem Datenordner. Pro Video mit eigenem `key` einsetzen. */
-export function VideoPlayer({ name, volume, setVolume }: Props) {
+export function VideoPlayer({ name, sound, setSound }: Props) {
   const [clip, setClip] = useState<Clip | null>(null);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -22,13 +22,14 @@ export function VideoPlayer({ name, volume, setVolume }: Props) {
   const wanted = useRef(0);
   const drawing = useRef(false);
   const gain = useRef<GainNode>(null);
-  const level = useRef(volume);
+  const audible = loudness(sound);
+  const level = useRef(audible);
 
   // Über Refs, damit ein neuer Wert sofort wirkt, ohne die Wiedergabe neu zu starten.
   useEffect(() => {
-    level.current = volume;
-    if (gain.current) gain.current.gain.value = volume;
-  }, [volume]);
+    level.current = audible;
+    if (gain.current) gain.current.gain.value = audible;
+  }, [audible]);
 
   useEffect(() => {
     let current = true;
@@ -77,19 +78,19 @@ export function VideoPlayer({ name, volume, setVolume }: Props) {
     const last = clip.frames.length - 1;
     const offset = wanted.current >= last ? 0 : wanted.current / clip.fps;
 
-    let sound: AudioContext | null = null;
+    let output: AudioContext | null = null;
     if (clip.audio) {
       const { rate, channels } = clip.audio;
-      sound = new AudioContext();
-      const buffer = sound.createBuffer(channels.length, channels[0]?.length ?? 1, rate);
+      output = new AudioContext();
+      const buffer = output.createBuffer(channels.length, channels[0]?.length ?? 1, rate);
       channels.forEach((samples, i) => {
         buffer.copyToChannel(samples, i);
       });
-      const source = sound.createBufferSource();
+      const source = output.createBufferSource();
       source.buffer = buffer;
-      gain.current = sound.createGain();
+      gain.current = output.createGain();
       gain.current.gain.value = level.current;
-      source.connect(gain.current).connect(sound.destination);
+      source.connect(gain.current).connect(output.destination);
       source.start(0, offset);
     }
 
@@ -110,12 +111,13 @@ export function VideoPlayer({ name, volume, setVolume }: Props) {
     return () => {
       cancelAnimationFrame(request);
       gain.current = null;
-      void sound?.close();
+      void output?.close();
     };
   }, [clip, playing, show]);
 
   if (failed) return <p className="hint">{t("video.unreadable")}</p>;
   const label = t(playing ? "video.pause" : "video.play");
+  const muteLabel = t(audible > 0 ? "video.mute" : "video.unmute");
   return (
     <div className="player">
       <canvas ref={canvas} aria-label={t("video.canvas")} />
@@ -145,18 +147,34 @@ export function VideoPlayer({ name, volume, setVolume }: Props) {
             {t("video.length", { seconds: decimal(clip.frames.length / clip.fps) })}
           </span>
           {clip.audio && (
-            <label className="volume" title={t("video.volume")}>
-              {volume > 0 ? <Volume2 size={16} aria-hidden /> : <VolumeX size={16} aria-hidden />}
+            <div className={sound.muted ? "volume muted-sound" : "volume"}>
+              <button
+                type="button"
+                className="icon"
+                aria-label={muteLabel}
+                title={muteLabel}
+                onClick={() => setSound(toggleMute)}
+              >
+                {audible > 0 ? <Volume2 size={18} /> : <VolumeX size={18} />}
+              </button>
               <input
                 type="range"
                 min={0}
                 max={100}
-                value={Math.round(volume * 100)}
+                value={Math.round(sound.volume * 100)}
                 aria-label={t("video.volume")}
-                onChange={(e) => setVolume(Number(e.target.value) / 100)}
+                title={t("video.volume")}
+                onPointerDown={() => setSound(grab)}
+                onKeyDown={(e) => !e.repeat && setSound(grab)}
+                onChange={(e) => {
+                  const volume = Number(e.target.value) / 100;
+                  setSound((s) => setVolume(s, volume));
+                }}
               />
-              <span className="muted small">{Math.round(volume * 100)} %</span>
-            </label>
+              <span className="muted small">
+                {sound.muted ? t("video.muted") : `${Math.round(sound.volume * 100)} %`}
+              </span>
+            </div>
           )}
         </div>
       )}

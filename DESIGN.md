@@ -4,6 +4,8 @@ Stand: 16.12.2026, Version 0.1.0. Beschreibt, was gebaut ist, warum, und was sic
 
 ## Letzte Änderungen
 
+- **16.12.2026, Zahnrad:** Die erweiterten Einstellungen der Video-Seite stehen in einem eigenen Fenster.
+- **16.12.2026, Stummschalten:** Ein Klick auf das Lautsprecher-Symbol im Player schaltet den Ton aus und wieder ein.
 - **16.12.2026, Video-Bedienung:** Prompt beim laufenden Video, Lautstärkeregler, „Einstellungen übernehmen“, mehrere LoRAs mit Stärke, Videoverlauf leeren.
 - **16.12.2026, Agenten:** `AGENTS.md` angelegt, `CLAUDE.md` verweist darauf.
 - **16.12.2026, Leistung:** Engines lassen CPU, Grafikkarte und Speicher für andere Programme frei, siehe „PC bleibt benutzbar“.
@@ -59,6 +61,7 @@ src/                    Oberfläche (React, TypeScript)
   types.ts              Datentypen, gespiegelt aus Rust
   avi.ts                zerlegt Videodateien für den Player
   clip.ts               LoRA-Auswahl und Einstellungen eines fertigen Videos
+  sound.ts              Lautstärke und Stummschalten im Player
   pages/, components/   Seiten und Bausteine
 src-tauri/
   resources/templates.json   Wissen über Modellarten
@@ -123,11 +126,12 @@ Die Statusleiste unten zeigt immer geladenes Modell oder laufendes Video, freien
 ### Video-Seite
 
 - **Mitte:** laufendes Video mit Prompt (höchstens drei Zeilen), Schritt und vergangener Zeit, danach der Player. Darunter die bisherigen Videos.
-- **Player:** Lautstärke bei jedem Start 30 %, danach für alle Videos gleich bis zum Beenden. Ohne Ton gibt es keinen Regler.
+- **Player:** Lautstärke bei jedem Start 30 %, danach für alle Videos gleich bis zum Beenden. Das Lautsprecher-Symbol schaltet stumm und wieder auf die vorige Lautstärke, auch nach dem Ziehen auf 0. Wer den Regler bewegt, hebt „stumm“ auf. Ohne Ton gibt es weder Symbol noch Regler.
 - **Fertiges Video:** „Im Ordner zeigen“ öffnet den Explorer. „Einstellungen übernehmen“ setzt Prompt, Seed, Werte, Modell, Startbild, Zusatzdateien und LoRAs ein. Fehlende Dateien nennt die App, fehlt das Modell, ändert sie nichts. Bei Videos aus der ersten Fassung bleiben Startbild und Zusatzdateien, wie sie gerade eingestellt sind.
 - **Verlauf:** Videos lassen sich einzeln oder alle auf einmal ausblenden und wieder zeigen. Die Dateien bleiben immer im Ordner. Die ausgeblendeten Namen stehen in der Einstellung `hidden_videos`.
 - **Unten:** Prompt und „Erstellen“, während eines Auftrags „Stopp“. Nach dem Start wird das Feld leer, scheitert der Start, bleibt der Prompt stehen. Nach Abbruch oder Fehler holt „Prompt wieder einsetzen“ ihn zurück. Einen anderen Prompt im Feld ersetzt die App nie ohne Rückfrage. Fehlt die Engine oder eine Datei, steht dort, was zu tun ist.
-- **Rechts:** Startbild, Einstellungen und Zusatzdateien (Text-Encoder, VAEs, LoRAs mit Stärke). Ohne VAE für den Ton entsteht ein stummes Video.
+- **Oben rechts:** Das Zahnrad öffnet die erweiterten Einstellungen: Prompt-Stärke (CFG), Flow Shift, Bilder pro Sekunde und zusätzliche Argumente. Sie gelten für das gewählte Modell und werden sofort gespeichert, auch wenn man das Fenster mitten in der Eingabe mit Esc schließt. Welche Werte dort stehen, legt der Adapter mit `expert` fest. Auf der Seite „Modelle“ bleiben sie eingeklappt unter den Ladeeinstellungen.
+- **Rechts:** Startbild, einfache Einstellungen und Zusatzdateien (Text-Encoder, VAEs, LoRAs mit Stärke). Ohne VAE für den Ton entsteht ein stummes Video.
 - Prompt und Startbild bleiben bei einem Seitenwechsel erhalten, nach dem Beenden nicht.
 - Ohne eigenen Seed würfelt die App einen und zeigt ihn beim fertigen Video. So lässt es sich wiederholen. Einen festen Seed setzt „Wieder zufällig“ zurück.
 - Es läuft ein Auftrag zur Zeit. Solange ein Video entsteht, lässt sich kein Textmodell laden.
@@ -223,11 +227,13 @@ Ruhige, kühle Stahltöne in Hell und Dunkel. Glut-Orange bedeutet immer nur ein
 
 Auf diesem PC (RTX 5070 Ti Laptop, 12 GB) mit `llama.cpp` b13341, Vulkan-Version:
 
-- 39 Rust-Tests und 12 Oberflächentests
+- 39 Rust-Tests und 15 Oberflächentests
 - Video mit `sd-cli` master-1248 (Vulkan) und MiniMax-H3 (pruned int8, Text-Encoder Q4_K_M): drei Clips mit Ton, 480 × 224, 39 Bilder, 8 Schritte, je 70 bis 92 Sekunden. Davon sind grob 40 Sekunden Laden und Prompt auswerten.
 - Video mit zwei LoRAs (Turbo und eine zweite, je Stärke 1): drei Clips, 864 × 480, 2 Sekunden, 8 Schritte, je 7 bis 9 Minuten, zwei davon mit Startbild. Vom User in der App erstellt, also auch mit der neuen Bedienung. Die Bildqualität ist nicht bewertet.
 - Video: Fehler und Abbruch mit einem nachgestellten Programm, Player mit einer selbst gebauten AVI-Datei
 - Neue Bedienung der Video-Seite durchgeklickt, im Browser mit nachgestelltem Rust-Kern und selbst gebautem Testvideo: Prompt, Lautstärke während der Wiedergabe, Übernehmen mit fehlenden Dateien, LoRAs, Ausblenden und Einblenden
+- Fenster für erweiterte Einstellungen, im Browser mit nachgestelltem Rust-Kern: öffnen, Werte ändern, Schließen per Knopf und Esc, zurück zum Vorschlag
+- Stummschalten im Player mit Maus und Tastatur, im Browser mit selbst gebautem Testvideo: während der Wiedergabe, nach dem Ziehen auf 0 und beim Wechsel des Videos. Gemessen am Lautstärkewert, nicht gehört.
 - Erkennung an 19 echten Dateien, darunter Flux, SDXL, Qwen-Image, Z-Image, Wan, LTX, HunyuanVideo, VAEs und Text-Encoder. Von den Bild- und Videomodellen lagen nur die Dateiköpfe vor.
 - Laden, Chat, Stopp und Modellwechsel mit zwei kleinen Textmodellen (Qwen2.5 0.5B, SmolLM2 135M)
 - Zwei größere Modelle auf der GPU bei 131.072 Token Kontext: Qwen3.5 9B (64 Token/s) und Gemma 4 12B (48 Token/s), direkt mit der Engine gemessen. Die Schätzung des Kontextspeichers traf genau: 4.096 MB und 2.528 MB.

@@ -198,7 +198,11 @@ const de: Record<string, string> = {
   "video.clearText":
     "Alle Videos verschwinden aus dieser Liste ({count}). Die Dateien bleiben im Ordner, und du kannst die Videos wieder einblenden.",
   "video.unhide": "Ausgeblendete wieder zeigen ({count})",
+  "video.expertNote": "Gilt für {name}. Änderungen werden sofort gespeichert.",
   "video.volume": "Lautstärke",
+  "video.mute": "Ton ausschalten",
+  "video.unmute": "Ton einschalten",
+  "video.muted": "stumm",
   "video.play": "Abspielen",
   "video.pause": "Anhalten",
   "video.position": "Position",

@@ -3,11 +3,13 @@ import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { api } from "../api";
 import { clipFiles, clipModel, type Lora, readLoras, restore, writeLoras } from "../clip";
 import { ParamForm } from "../components/ParamForm";
+import { SettingsDialog } from "../components/SettingsDialog";
 import { VideoPlayer } from "../components/VideoPlayer";
 import { clock, fileName } from "../format";
 import { errorText, t } from "../i18n";
+import type { Sound } from "../sound";
 import { useStore } from "../state";
-import type { Model, Suggestion, Video, VideoInfo, VideoStatus } from "../types";
+import type { Model, Param, Suggestion, Video, VideoInfo, VideoStatus } from "../types";
 
 /** Ohne diese Teile entsteht trotzdem ein Video, nur eben ohne Ton. */
 const OPTIONAL_PARTS = ["audio_vae"];
@@ -17,8 +19,8 @@ export interface VideoDraft {
   image: string | null;
   /** Angesehenes Video. Leer zeigt den laufenden oder letzten Auftrag. */
   shown: string | null;
-  /** Lautstärke des Players von 0 bis 1. Gilt für alle Videos bis zum Beenden. */
-  volume: number;
+  /** Ton des Players. Gilt für alle Videos bis zum Beenden. */
+  sound: Sound;
 }
 
 interface Props {
@@ -171,6 +173,19 @@ export function VideoPage({ draft, setDraft }: Props) {
   const shownName = draft.shown ?? (video.phase === "done" ? video.file : null);
   const shown = videos.find((v) => v.name === shownName);
 
+  const params = adapter?.params.filter((p) => p.scope === "generate") ?? [];
+  // Die erweiterten Werte stehen im Fenster offen da, nicht noch einmal eingeklappt.
+  const expert = params.filter((p) => p.expert).map((p) => ({ ...p, expert: false }));
+  const form = (shownParams: Param[]) => (
+    <ParamForm
+      key={current.id}
+      params={shownParams}
+      values={current.params}
+      suggested={suggestion?.params}
+      onChange={(values) => run(() => api.setParams(current.id, values))}
+    />
+  );
+
   return (
     <div className="chat">
       <header className="row between">
@@ -188,6 +203,14 @@ export function VideoPage({ draft, setDraft }: Props) {
             ))}
           </select>
         </div>
+        {expert.length > 0 && (
+          <SettingsDialog
+            title={t("common.expert")}
+            note={t("video.expertNote", { name: current.name })}
+          >
+            {form(expert)}
+          </SettingsDialog>
+        )}
       </header>
 
       <div className="chat-body">
@@ -198,8 +221,8 @@ export function VideoPage({ draft, setDraft }: Props) {
                 <Result
                   key={shown.name}
                   video={shown}
-                  volume={draft.volume}
-                  setVolume={(volume) => setDraft((d) => ({ ...d, volume }))}
+                  sound={draft.sound}
+                  setSound={(change) => setDraft((d) => ({ ...d, sound: change(d.sound) }))}
                   reuse={reuse}
                 />
               ) : (
@@ -338,15 +361,7 @@ export function VideoPage({ draft, setDraft }: Props) {
             <p className="help">{t("video.imageHelp")}</p>
           </div>
           <h2>{t("chat.panelTitle")}</h2>
-          {adapter && (
-            <ParamForm
-              key={current.id}
-              params={adapter.params.filter((p) => p.scope === "generate")}
-              values={current.params}
-              suggested={suggestion?.params}
-              onChange={(values) => run(() => api.setParams(current.id, values))}
-            />
-          )}
+          {form(params.filter((p) => !p.expert))}
           {suggestion && <Parts model={current} parts={suggestion.parts} />}
         </aside>
       </div>
@@ -509,17 +524,17 @@ function Strength({
 
 interface ResultProps {
   video: Video;
-  volume: number;
-  setVolume: (volume: number) => void;
+  sound: Sound;
+  setSound: (change: (sound: Sound) => Sound) => void;
   reuse: (info: VideoInfo) => void;
 }
 
-function Result({ video, volume, setVolume, reuse }: ResultProps) {
+function Result({ video, sound, setSound, reuse }: ResultProps) {
   const { run } = useStore();
   const info = video.info;
   return (
     <>
-      <VideoPlayer name={video.name} volume={volume} setVolume={setVolume} />
+      <VideoPlayer name={video.name} sound={sound} setSound={setSound} />
       {info && (
         <p className="muted small">
           {t("video.facts", {

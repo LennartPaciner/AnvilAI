@@ -214,9 +214,9 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 **Vorgeschlagene Reihenfolge (16.12.2026):**
 
 1. Warteschlange mit Varianten, weil ein Clip bei 864 × 480 schon 7 bis 9 Minuten dauert
-2. Startbild-Vorschau, Stummschalten und Formatauswahl
+2. Sofortige Rückmeldung beim Start, Startbild-Vorschau und Formatauswahl
 3. Entwurf und Endfassung, baut auf der Warteschlange auf
-4. Clip fortsetzen und als MP4 speichern
+4. Clip fortsetzen, hochskalieren und als MP4 speichern
 5. Restzeit schätzen und Galerie (Galerie steht in `TODO.md`, Phase 4 und 5)
 
 „Warteschlange mit Varianten“ und „Entwurf und Endfassung“ sind unter „Ideen aus ComfyUI“ beschrieben.
@@ -240,25 +240,6 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 - Fehlt die Datei inzwischen oder lässt sie sich nicht lesen, das statt der Vorschau anzeigen.
 - Bei neuen Videos ist der Pfad des Startbilds schon gespeichert. Bei Clips aus der ersten Fassung fehlt er, dort erscheint keine Vorschau.
 - Beim laufenden Video kennt die Oberfläche das Startbild noch nicht, der Status muss es mitliefern.
-
-### Video-Player: Ton per Klick stummschalten
-
-**Status:** gewünscht, noch nicht gebaut
-
-**Heute:** Das Lautsprecher-Symbol neben dem Lautstärkeregler ist nur eine Anzeige. Stumm geht es nur, indem man den Regler auf 0 zieht.
-
-**Ziel:**
-
-- Ein Klick auf das Symbol schaltet den Ton stumm, ein weiterer Klick wieder ein.
-- Beim Einschalten gilt wieder die Lautstärke von vorher.
-- Das wirkt sofort, auch während das Video läuft. Das Symbol zeigt, ob der Ton stumm ist.
-
-**Zu beachten:**
-
-- Wer bei stummem Ton den Regler bewegt, schaltet den Ton damit wieder ein.
-- Wurde der Regler selbst auf 0 gezogen, stellt der Klick die letzte Lautstärke über 0 wieder her.
-- Wie die Lautstärke gilt auch „stumm“ für alle Videos bis zum Beenden der App.
-- Das Symbol muss auch mit der Tastatur bedienbar sein.
 
 ### Formatauswahl
 
@@ -303,6 +284,48 @@ Ideen und Vorschläge, die noch nicht beschlossen oder gebaut sind. Was fest gep
 **Ziel:** „Als MP4 speichern“ am fertigen Video, mit Ton. Das Original bleibt erhalten.
 
 **Zu beachten:** Muss offline und möglichst ohne großes Zusatzprogramm gehen. Zuerst prüfen, ob WebView2 oder Windows selbst das kann.
+
+### Fertige Clips hochskalieren
+
+**Status:** gewünscht, noch nicht gebaut
+
+**Heute:** Für ein größeres Video muss man den Clip neu erstellen. Das dauert lange, und das Ergebnis sieht meist anders aus.
+
+**Ziel:**
+
+- Am fertigen Video gibt es einen Knopf „Hochskalieren“, z. B. auf das Doppelte. Inhalt und Bewegung bleiben gleich.
+- Das ist freiwillig und läuft nie automatisch.
+- Ergebnis ist ein neues Video in der Liste, mit Ton und denselben Angaben. Das Original bleibt erhalten.
+- Fortschritt und Abbruch wie beim Erstellen
+
+**Zu beachten:**
+
+- Braucht ein eigenes, kleines Upscaler-Modell (ESRGAN). Die App muss es beim Einlesen erkennen. Fehlt es, sagen, was gebraucht wird.
+- `sd-cli` kann hochskalieren (`--upscale-model`), nimmt dafür laut Quelltext aber nur ein einzelnes Bild an oder skaliert direkt beim Erstellen. Für fertige Clips müsste die App jedes Bild einzeln hochskalieren und das Video neu zusammensetzen. Vorher messen, wie lange das dauert.
+- Jedes Bild wird für sich bearbeitet, dadurch kann es flimmern. Spezielle Video-Upscaler sind besser, brauchen aber mehr Speicher und vermutlich eine andere Engine.
+- Hochskalieren macht schärfer und größer, repariert aber keine falschen Hände, Gesichter oder Bewegungen.
+
+**Passt zu:** „Entwurf und Endfassung“ unter „Ideen aus ComfyUI“
+
+### Sofortige Rückmeldung beim Start
+
+**Status:** gewünscht, noch nicht gebaut
+
+**Heute:** Nach dem Ruhezustand reagieren „Erstellen“ und das Laden eines Modells verzögert. Der Ladebalken beim Video erscheint erst, wenn die Engine gestartet ist. Bis dahin ist nicht zu erkennen, ob der Klick angekommen ist.
+
+**Ziel:**
+
+- Sofort nach dem Klick reagiert die Oberfläche: Der Knopf ist gesperrt, und ein Ladebalken mit „Wird vorbereitet …“ erscheint.
+- Danach zeigt die App, was gerade passiert: vorbereiten, Modell laden, Schritte berechnen, Video speichern.
+- Dauert das Vorbereiten ungewöhnlich lange, erscheint ein Hinweis, z. B. „Nach dem Ruhezustand kann der erste Start länger dauern.“
+- Das gilt auch beim Laden eines Textmodells.
+
+**Zu beachten:**
+
+- Zuerst messen, wo die Zeit nach dem Ruhezustand verloren geht. Vor dem Start prüft die App Dateien, beendet ein geladenes Textmodell, fragt die Hardware ab und startet die Engine. Vielleicht lässt sich die Verzögerung selbst verkürzen.
+- Keine erfundenen Prozentwerte. Solange der Fortschritt unbekannt ist, läuft der Balken ohne Zahl.
+- Schlägt das Vorbereiten fehl, verschwindet der Balken, der Fehler erscheint und der Prompt bleibt stehen.
+- Doppelte Klicks dürfen keinen zweiten Start auslösen.
 
 ### Restzeit schätzen
 

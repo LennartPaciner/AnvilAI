@@ -20,6 +20,7 @@ import { GalleryPage, ImagePage } from "./pages/MediaPage";
 import { ModelsPage } from "./pages/ModelsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { type VideoDraft, VideoPage } from "./pages/VideoPage";
+import { DEFAULT_SOUND } from "./sound";
 import { type Page, useStore } from "./state";
 
 const NAV: [Page, LucideIcon][] = [
@@ -41,7 +42,7 @@ export function App() {
     prompt: "",
     image: null,
     shown: null,
-    volume: 0.3,
+    sound: DEFAULT_SOUND,
   });
 
   return (

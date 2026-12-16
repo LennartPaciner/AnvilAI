@@ -331,6 +331,15 @@ dialog p {
   margin: 8px 0 20px;
   overflow-wrap: anywhere;
 }
+.settings-dialog {
+  width: 420px;
+}
+.settings-dialog p {
+  margin: 0;
+}
+.settings-dialog .note {
+  margin: 4px 0 20px;
+}
 dialog::backdrop {
   background: rgb(0 0 0 / 50%);
 }
@@ -643,8 +652,11 @@ section.stage {
   flex: none;
   width: 80px;
 }
+.player-bar .muted-sound input {
+  opacity: 0.5;
+}
 .player-bar .volume span {
-  width: 38px;
+  width: 42px;
   text-align: right;
 }
 .clamp {
