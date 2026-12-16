@@ -6,10 +6,12 @@ import {
   Maximize2,
   RotateCcw,
   Square,
+  StepForward,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { lastFrame } from "../avi";
 import { clipFiles, clipModel, restore } from "../clip";
 import { InputSwitches } from "../components/InputSwitches";
 import { ParamForm } from "../components/ParamForm";
@@ -210,6 +212,37 @@ export function CreatePage({ kind, draft, setDraft, animate }: Props) {
     );
   };
 
+  /** Nimmt das letzte Bild als Startbild. Die übrigen Einstellungen bleiben, wie sie sind. */
+  const extend = (item: MediaItem) => {
+    const prompt = item.info?.prompt;
+    const action = () =>
+      void run(async () => {
+        const data = await api.readVideo(item.path);
+        let frame: Uint8Array;
+        try {
+          frame = lastFrame(data);
+        } catch (e) {
+          throw { code: "frame_unreadable", detail: String(e) };
+        }
+        const path = await api.saveFrame(item.path, frame);
+        setDraft((d) => ({
+          ...d,
+          prompt: prompt ?? d.prompt,
+          choice: { ...d.choice, images: [path] },
+        }));
+        say(t(prompt ? "video.continued" : "video.continuedNoPrompt"));
+      });
+    if (prompt) replacing(prompt, action);
+    else action();
+  };
+
+  const continuable = kind === "video" && input ? extend : null;
+  const pickVideo = () =>
+    void run(async () => {
+      const path = await api.pickFile("Videos", ["avi"], await api.mediaFolder("video"));
+      if (path) extend(await api.videoItem(path));
+    });
+
   const hide = (names: string[]) => {
     // Nur Namen behalten, zu denen es noch eine Datei gibt.
     const next = all.map((v) => v.name).filter((n) => names.includes(n));
@@ -313,6 +346,7 @@ export function CreatePage({ kind, draft, setDraft, animate }: Props) {
                   reuse={reuse}
                   animate={animate}
                   refer={refer}
+                  extend={continuable}
                   enlarge={() => setFullscreen(shown.name)}
                 />
               )}
@@ -360,6 +394,17 @@ export function CreatePage({ kind, draft, setDraft, animate }: Props) {
                         </span>
                       )}
                     </button>
+                    {continuable && (
+                      <button
+                        type="button"
+                        className="icon"
+                        aria-label={t("video.continue")}
+                        title={`${t("video.continue")}. ${t("video.continueHelp")}`}
+                        onClick={() => continuable(v)}
+                      >
+                        <StepForward size={14} />
+                      </button>
+                    )}
                     {refer && (
                       <button
                         type="button"
@@ -444,7 +489,13 @@ export function CreatePage({ kind, draft, setDraft, animate }: Props) {
         </div>
 
         <aside className="panel">
-          <ReferenceField kind={kind} inputs={inputs} choice={draft.choice} change={changeChoice} />
+          <ReferenceField
+            kind={kind}
+            inputs={inputs}
+            choice={draft.choice}
+            change={changeChoice}
+            pickVideo={continuable && pickVideo}
+          />
           <h2>{t("chat.panelTitle")}</h2>
           {form(params.filter((p) => !p.expert))}
           {suggestion && <Parts kind={kind} model={current} parts={parts} />}
@@ -470,6 +521,8 @@ interface ResultProps {
   animate: (path: string) => void;
   /** Nimmt das Bild als Referenz. Fehlt, wenn das Modell keine annimmt. */
   refer: ((path: string) => void) | null;
+  /** Setzt das Video mit einem neuen Clip fort. Fehlt, wenn das Modell kein Startbild annimmt. */
+  extend: ((item: MediaItem) => void) | null;
   enlarge: () => void;
 }
 
@@ -488,7 +541,17 @@ function Sources({ reference }: { reference: Reference | null | undefined }) {
   );
 }
 
-function Result({ kind, item, sound, setSound, reuse, animate, refer, enlarge }: ResultProps) {
+function Result({
+  kind,
+  item,
+  sound,
+  setSound,
+  reuse,
+  animate,
+  refer,
+  extend,
+  enlarge,
+}: ResultProps) {
   const { run } = useStore();
   const info = item.info;
   return (
@@ -524,6 +587,12 @@ function Result({ kind, item, sound, setSound, reuse, animate, refer, enlarge }:
           <button type="button" onClick={() => reuse(info)}>
             <RotateCcw size={16} aria-hidden />
             {t("create.reuse")}
+          </button>
+        )}
+        {extend && (
+          <button type="button" title={t("video.continueHelp")} onClick={() => extend(item)}>
+            <StepForward size={16} aria-hidden />
+            {t("video.continue")}
           </button>
         )}
         {kind === "image" && (

@@ -174,6 +174,7 @@ Engines testen. `llama-server` wurde zusammen mit dem Grundgerüst aus Phase 1 u
 - [x] Referenzbild als Ausgangspunkt: Aufbau und Farben übernehmen, Stärke einstellbar
 - [x] Referenzbild als Vorlage: Stil, Person oder Motiv in ein neues Bild übernehmen, nur bei Modellen, die das können
 - [ ] Aufbau, Stil, Person und Vorlage je einmal mit `sd-cli` erzeugen und prüfen
+- [ ] Nach Klick auf „Erstellen“ den Bereich `.turns` nach oben scrollen, damit die Ladeanzeige zum Prompt sichtbar ist. Gilt allgemein, also auch für Video (gemeinsame Seite `src/pages/CreatePage.tsx`)
 
 **Fertig, wenn:** ein Bild mit gespeichertem Seed und denselben Einstellungen reproduzierbar ist.
 
@@ -183,6 +184,8 @@ Engines testen. `llama-server` wurde zusammen mit dem Grundgerüst aus Phase 1 u
 - [x] Erstes echtes Video mit `sd-cli` erzeugen und prüfen
 - [ ] Text zu Video über die Job-Queue
 - [ ] Bild zu Video, auch direkt aus der Galerie
+- [x] Letztes Bild eines Videos samt Prompt für den nächsten Clip übernehmen
+- [ ] Letzte Sekunde eines Videos als Vorlage für den nächsten Clip, damit die Bewegung fließend weitergeht. Zuerst mit der echten Engine testen, welche Modelle ein Video als Referenz annehmen und ob sie damit sauber fortsetzen
 - [x] Parameterfelder aus der Adapterbeschreibung (z. B. Auflösung, Länge, Bildrate, Seed)
 - [ ] Nur Modi anbieten, die das Modell laut Profil kann
 - [ ] Player, Vorschaubild und Galerie-Integration
@@ -231,6 +234,14 @@ Braucht ein Vision-Modell (GGUF + mmproj) und die Fähigkeit `vision` im Adapter
 - **Vorab testen:** Bildeingabe, Ausgabe nach JSON-Schema und Genauigkeit der Textpositionen. Sind die Positionen zu ungenau, kommt ein eigenes OCR-Modell als weiterer Adapter dazu.
 - **Stufe A:** Text im Bild erkennen, übersetzen und bearbeitbar neben dem Bild anzeigen
 - **Stufe B:** Originaltext entfernen, Übersetzung an gleicher Stelle als echten Text einsetzen, Boxen korrigierbar, fertiges Bild exportieren
+
+### Prompts besser verstehen und umsetzen
+
+Ziel: Modelle setzen Prompts genauer und vollständiger um. Gilt für Text, Bild und Video.
+
+- [ ] **Theorie:** lernen, wie Modelle Prompts verarbeiten und woran es liegt, wenn etwas fehlt, z. B. Text-Encoder, Prompt-Stärke (CFG), Schritte, Länge und Reihenfolge des Prompts, Cliplänge
+- [ ] **Praxis:** je Modellart dieselben Prompts mit festem Seed vergleichen, immer nur eine Sache ändern und festhalten, was wirklich hilft
+- [ ] **Feature:** aus den Ergebnissen eine Hilfe in der App entwickeln. Möglich wäre, dass ein lokales Textmodell den Prompt passend zum gewählten Modell umformuliert und der User ihn vor dem Erstellen prüft. Läuft offline und ist freiwillig.
 
 ### Eigenes Training (eigenes Programm)
 

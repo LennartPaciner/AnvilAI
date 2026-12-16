@@ -4,6 +4,7 @@ Stand: 16.12.2026, Version 0.1.0. Beschreibt, was gebaut ist, warum, und was sic
 
 ## Letzte Änderungen
 
+- **16.12.2026, Clip fortsetzen:** Ein Knopf am fertigen Video und an jedem Eintrag unter „Bisherige Videos“ nimmt dessen letztes Bild als Startbild für das nächste und setzt den Prompt wieder ein.
 - **16.12.2026, Referenzbild:** Aufbau, Stil oder Person aus vorhandenen Bildern übernehmen. Dazu Vollbild, LoRAs nach Modell sortiert, Knopf zum Ordner, und das letzte Ergebnis bleibt je Seite stehen. Nach dem Update einmal **Neu einlesen**.
 - **16.12.2026, Bild:** Bilder aus Text erzeugen. Die App erkennt rund 25 Bildmodell-Familien und nennt zu jeder die passenden Zusatzdateien. Nach dem Update einmal **Neu einlesen**.
 - **16.12.2026, Navigation:** Die Einträge links lassen sich mit der Maus umsortieren.
@@ -26,6 +27,7 @@ Stand: 16.12.2026, Version 0.1.0. Beschreibt, was gebaut ist, warum, und was sic
 - Aufbau, Stil oder Person aus vorhandenen Bildern übernehmen, soweit das Modell es kann
 - Kurze Videos aus Text oder Startbild über `sd-cli` erzeugen und abspielen, auch mit mehreren LoRAs
 - Einstellungen eines fertigen Bildes oder Videos übernehmen und anpassen, ein Bild als Startbild für ein Video nehmen
+- Ein fertiges Video mit einem neuen Clip fortsetzen, ausgehend von seinem letzten Bild
 - Auf der Info-Seite nachlesen, wie Text-, Bild- und Videomodelle funktionieren und welche sich lohnen
 - Prompts speichern, durchsuchen und im Chat, beim Bild oder beim Video wieder einsetzen
 - Einstellungen, Modelle und Engines dauerhaft speichern
@@ -114,6 +116,8 @@ src-tauri/
 3. Das Ergebnis liegt im Datenordner, Bilder als PNG unter `images`, Videos als AVI unter `videos`. Daneben liegt eine JSON-Datei mit Prompt, Seed, Werten, Modell, Zusatzdateien, LoRAs und vorgegebenen Bildern. Dateien stehen dort als Pfad.
 4. `Picture.tsx` zeigt das Bild, `Viewer.tsx` im Vollbild. Bei Videos zerlegt `avi.ts` die Datei, `VideoPlayer.tsx` zeigt die Bilder und spielt den Ton.
 
+**Clip fortsetzen:** `lastFrame` in `avi.ts` holt das letzte Einzelbild aus dem Video, `save_frame` legt es unter `frames` im Datenordner ab. Je Video gibt es dort höchstens eine JPEG-Datei, bei Videos aus anderen Ordnern mit einem Kürzel für den Pfad im Namen. Den Prompt liest die App aus der JSON-Datei neben dem Video. Die App löscht sie nicht, weil „Einstellungen übernehmen“ sie später wieder brauchen kann.
+
 Eigene Wahl von Zusatzdateien steht als `part.<rolle>` bei den Werten des Modells. Passt genau eine Datei, nimmt die App sie von selbst.
 
 **Was passt, steht in den Vorlagen:** Jede Datei kann eine `family` haben (z. B. `Qwen3 4B` oder `Flux-VAE`), und ein Modell nennt unter `wants`, welche es braucht. Auch gewöhnliche Textmodelle haben eine, weil viele Bildmodelle sie als Text-Encoder benutzen. Sie bleiben trotzdem Textmodelle für den Chat. Andere Dateien lassen sich von Hand wählen.
@@ -180,6 +184,7 @@ Bild und Video sind dieselbe Seite (`CreatePage.tsx`) und verhalten sich gleich.
 - **Letztes Ergebnis:** Es bleibt stehen, bis das nächste fertig ist. Der Fortschritt steht so lange darüber. Jede Seite merkt sich ihren letzten Auftrag samt Abbruch oder Fehler, ein Auftrag der anderen Seite ändert daran nichts. Nach einem Neustart der App beginnt sie leer, die Liste bleibt.
 - **Player:** Lautstärke bei jedem Start 30 %, danach für alle Videos gleich bis zum Beenden. Das Lautsprecher-Symbol schaltet stumm und wieder auf die vorige Lautstärke, auch nach dem Ziehen auf 0. Wer den Regler bewegt, hebt „stumm“ auf. Ohne Ton gibt es weder Symbol noch Regler.
 - **Fertiges Video:** „Im Ordner zeigen“ öffnet den Explorer. „Einstellungen übernehmen“ setzt Prompt, Seed, Werte, Modell, Startbild, Zusatzdateien und LoRAs ein. Fehlende Dateien nennt die App, fehlt das Modell, ändert sie nichts. Bei Videos aus der ersten Fassung bleiben Startbild und Zusatzdateien, wie sie gerade eingestellt sind.
+- **Als neuen Clip fortsetzen:** am fertigen Video und als Symbol an jedem Eintrag unter „Bisherige Videos“, geht also auch nach einem Neustart und mit älteren Videos. „Letztes Bild aus Video“ rechts beim Startbild öffnet dafür den Videoordner: So gehen auch ausgeblendete Videos und AVI-Dateien aus anderen Ordnern. Setzt das letzte Bild des Videos als Startbild ein, ersetzt ein schon gewähltes und holt den Prompt zurück. Steht im Feld ein anderer Prompt, fragt die App vorher. Modell, Seed und alle übrigen Werte bleiben, wie sie gerade eingestellt sind. Ist zum Video kein Prompt gespeichert, bleibt das Feld unverändert. Den Knopf gibt es nur, wenn das gewählte Modell ein Startbild annimmt.
 - **Verlauf:** Videos lassen sich einzeln oder alle auf einmal ausblenden und wieder zeigen. Die Dateien bleiben immer im Ordner. Die ausgeblendeten Namen stehen in der Einstellung `hidden_videos`.
 - **Unten:** Prompt und „Erstellen“, während eines Auftrags „Stopp“. Nach dem Start wird das Feld leer, scheitert der Start, bleibt der Prompt stehen. Nach Abbruch oder Fehler holt „Prompt wieder einsetzen“ ihn zurück. Einen anderen Prompt im Feld ersetzt die App nie ohne Rückfrage. Fehlt die Engine oder eine Datei, steht dort, was zu tun ist.
 - **Oben rechts:** Das Zahnrad öffnet die erweiterten Einstellungen: negativer Prompt, Prompt-Stärke (CFG), Flow Shift, Bilder pro Sekunde, Sampler, Scheduler und zusätzliche Argumente. Sie gelten für das gewählte Modell und werden sofort gespeichert, auch wenn man das Fenster mitten in der Eingabe mit Esc schließt. Welche Werte dort stehen, legt der Adapter mit `expert` fest. Auf der Seite „Modelle“ bleiben sie eingeklappt unter den Ladeeinstellungen. Im selben Fenster lässt sich je Modell festlegen, welche Bilder man vorgeben kann (automatisch, immer, nie), und „Ordner öffnen“ führt zu den fertigen Dateien. Das Zahnrad gibt es auch ohne passendes Modell.
@@ -214,6 +219,8 @@ Bild und Video sind dieselbe Seite (`CreatePage.tsx`) und verhalten sich gleich.
 | Unpassende Zusatzdateien wählt die App nie von selbst | Ein falscher Text-Encoder oder eine falsche VAE führt zu Fehlern oder kaputten Bildern. Lieber fehlt die Datei sichtbar. |
 | Der Prompt bleibt im PNG | Die Engine schreibt ihn von sich aus hinein, so lässt sich ein Bild auch später noch zuordnen. Wer ein Bild weitergibt, gibt ihn mit. `--disable-image-metadata` unter „Zusätzliche Argumente“ schaltet es ab. |
 | AVI mit eigenem Player | WebView2 spielt AVI nicht ab, MP4 braucht FFmpeg, und das WebM der Engine hat dort keinen Ton. |
+| Letztes Bild unverändert aus der Videodatei | Die Engine speichert jedes Bild als JPEG. Ohne neues Komprimieren geht beim Fortsetzen nichts zusätzlich verloren. |
+| Fortsetzen übernimmt nur Startbild und Prompt | Alles Übrige holt „Einstellungen übernehmen“. So lässt sich der nächste Clip auch mit anderen Werten erstellen. |
 | Videoverlauf leeren blendet nur aus | Fertige Videos kosten Zeit. Die App löscht sie nie von selbst, das geht nur im Ordner. |
 | Dateien eines Videos als Pfad gespeichert | Die Nummern in der Datenbank ändern sich, wenn ein Modell neu eingelesen wird. |
 | Gespeicherte Prompts als eine Einstellung statt eigener Tabelle | Reicht für eine Liste dieser Größe und braucht keine Migration. |
@@ -303,7 +310,8 @@ Ruhige, kühle Stahltöne in Hell und Dunkel. Glut-Orange bedeutet immer nur ein
 
 Auf diesem PC (RTX 5070 Ti Laptop, 12 GB) mit `llama.cpp` b13341, Vulkan-Version:
 
-- 51 Rust-Tests und 27 Oberflächentests
+- 52 Rust-Tests und 28 Oberflächentests
+- Clip fortsetzen, im Browser mit nachgestelltem Rust-Kern und selbst gebautem Testvideo: richtiges Bild, Prompt, Rückfrage mit Abbrechen und Ersetzen, Start mit dem neuen Startbild, Video ohne Angaben, beschädigtes Video, Modell ohne Startbild, direkt aus der Liste nach neu geladener Seite, über die Dateiauswahl (nachgestellt)
 - Referenzbild, Vollbild mit Zoom und Pfeiltasten, LoRA-Gruppen, Ordner-Knopf, Umschalter im Zahnrad, letztes Ergebnis über Seitenwechsel und neue Aufträge hinweg, Übernehmen und Modellwechsel durchgeklickt, im Browser mit nachgestelltem Rust-Kern
 - Erkennung von 43 LoRAs an echten Dateien (meist nur Dateiköpfe): Krea 2, Z-Image, Flux.1, Flux.2, Chroma, Qwen-Image, SDXL, SD 1.5, SD 3.5, Anima, MiniMax-H3, Wan, LTX, HunyuanVideo. Eine Flux.2-LoRA mit wenigen Schichten blieb „Nicht erkannt“.
 - Bild-Seite durchgeklickt, im Browser mit nachgestelltem Rust-Kern: erstellen, Fortschritt, Anzeige, Einstellungen übernehmen, als Startbild verwenden, Prompt merken und einsetzen, fehlende Dateien, unbekanntes Modell, Fehler, Ausblenden, gesperrte Video-Seite während eines Bildes
@@ -323,7 +331,7 @@ Auf diesem PC (RTX 5070 Ti Laptop, 12 GB) mit `llama.cpp` b13341, Vulkan-Version
 - App hart beendet: keine Engine blieb übrig, der VRAM war wieder frei
 - Neustart: Modelle, eigene Parameter und Engine waren noch da
 
-**Nicht geprüft:** Aufbau, Stil, Person und Vorlage mit der echten Engine (Aufruf und Skript folgen ihrem Quelltext und ihren Beispielen), Vollbild und Ordner-Knopf in der fertigen App, ein echtes Bild mit der Engine, also auch Startwerte, Geschwindigkeit und Speicherbedarf bei Bildern, die Erkennung von Flux.3, Iris, ERNIE, Boogu, Nucleus, PixArt, LongCat, HiDream, SenseNova und Z-Image L2P an echten Dateien (Merkmale aus dem Quelltext der Engine), andere LoRA-Stärken als 1 und LoRAs aus verschiedenen Ordnern mit der echten Engine (der Aufruf folgt ihrem Quelltext), Auflösungen über 864 × 480, andere Videomodelle wie Wan, wie benutzbar der PC während eines Videos bleibt, Anlegen und Entfernen der Firewall-Regeln mit Administratorrechten, Modelle, die nicht ganz in den VRAM passen, CUDA-Version, AMD- und Intel-Karten, mehrere Grafikkarten, Installer, Betrieb mit abgeschaltetem Netzwerkadapter.
+**Nicht geprüft:** Clip fortsetzen in der fertigen App (samt Dateiauswahl) und mit der echten Engine, also auch wie gut der Übergang aussieht, Aufbau, Stil, Person und Vorlage mit der echten Engine (Aufruf und Skript folgen ihrem Quelltext und ihren Beispielen), Vollbild und Ordner-Knopf in der fertigen App, ein echtes Bild mit der Engine, also auch Startwerte, Geschwindigkeit und Speicherbedarf bei Bildern, die Erkennung von Flux.3, Iris, ERNIE, Boogu, Nucleus, PixArt, LongCat, HiDream, SenseNova und Z-Image L2P an echten Dateien (Merkmale aus dem Quelltext der Engine), andere LoRA-Stärken als 1 und LoRAs aus verschiedenen Ordnern mit der echten Engine (der Aufruf folgt ihrem Quelltext), Auflösungen über 864 × 480, andere Videomodelle wie Wan, wie benutzbar der PC während eines Videos bleibt, Anlegen und Entfernen der Firewall-Regeln mit Administratorrechten, Modelle, die nicht ganz in den VRAM passen, CUDA-Version, AMD- und Intel-Karten, mehrere Grafikkarten, Installer, Betrieb mit abgeschaltetem Netzwerkadapter.
 
 ## Bekannte Grenzen
 
@@ -336,6 +344,7 @@ Auf diesem PC (RTX 5070 Ti Laptop, 12 GB) mit `llama.cpp` b13341, Vulkan-Version
 - **Ähnliche Bauarten:** Manche Bild- und Videomodelle sind innen fast gleich. Dann hilft die Auswahl von Hand.
 - **Bild- und Videomodelle laden jedes Mal neu:** auch beim selben Modell, siehe Entscheidungen. Geladen halten wurde besprochen und vorerst verworfen.
 - **Video-Maße:** Die Engine rundet Breite und Höhe auf Vielfache von 32 und die Bildanzahl auf einen Wert, der zum Modell passt. Ein Clip wird dadurch etwas länger als eingestellt.
+- **Clip fortsetzen:** Geht nur mit AVI-Dateien, wie die App sie erzeugt, nicht mit MP4. Der neue Clip kennt nur das letzte Bild. Bewegung und Ton gehen nicht nahtlos weiter, und die Qualität kann mit jedem Stück nachlassen. Die Clips bleiben einzelne Dateien.
 - **LoRAs auf verschiedenen Laufwerken:** gehen nicht zusammen, die App sagt das beim Start.
 - **LoRA passt nicht zum Modell:** Die App sortiert nach Modellfamilie, sperrt aber nichts. Flux und Chroma unterscheidet sie bei LoRAs nicht, ebenso wenig Wan mit 5B und 14B.
 - **Krea 2, Person:** nur mit den Identity-LoRAs der Version 1. Version 2 braucht einen anderen Ablauf, den die Engine nicht beschreibt. Umbenannte Dateien erkennt die App nicht als Stil- oder Person-LoRA, dann im Zahnrad „Immer anbieten“ wählen und die Datei rechts selbst aussuchen.

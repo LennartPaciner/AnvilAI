@@ -479,6 +479,31 @@ pub fn read_media(app: S, kind: Kind, name: String) -> Result<tauri::ipc::Respon
     Ok(tauri::ipc::Response::new(data))
 }
 
+/// Legt ein Einzelbild eines fertigen Videos als Datei ab und liefert ihren Pfad.
+#[tauri::command(async)]
+pub fn save_frame(app: S, path: PathBuf, data: Vec<u8>) -> Result<PathBuf> {
+    app.media.save_frame(&path, &data)
+}
+
+/// Angaben zu einem vom User gewählten Video.
+#[tauri::command(async)]
+pub fn video_item(path: PathBuf) -> Result<media::Item> {
+    media::Item::video(&path)
+}
+
+/// Liefert ein vom User gewähltes Video als Rohdaten. Andere Dateien gibt es hier nicht.
+#[tauri::command(async)]
+pub fn read_video(path: PathBuf) -> Result<tauri::ipc::Response> {
+    media::Item::video(&path)?;
+    Ok(tauri::ipc::Response::new(std::fs::read(path)?))
+}
+
+/// Ordner mit den erzeugten Bildern oder Videos, als Start für die Dateiauswahl.
+#[tauri::command(async)]
+pub fn media_folder(app: S, kind: Kind) -> Result<PathBuf> {
+    app.media.folder(kind)
+}
+
 /// Liefert ein vom User gewähltes Bild für die Vorschau. Andere Dateien gibt es hier nicht.
 #[tauri::command(async)]
 pub fn read_image(path: PathBuf) -> Result<tauri::ipc::Response> {

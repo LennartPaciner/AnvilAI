@@ -235,6 +235,16 @@ const de: Record<string, string> = {
   "create.reuseMissing": "Diese Dateien fehlen und wurden nicht übernommen: {files}",
   "create.reuseNoModel":
     "Das Modell „{name}“ fehlt. Lies es unter „Modelle“ ein, dann lassen sich die Einstellungen übernehmen.",
+  "video.continue": "Als neuen Clip fortsetzen",
+  "video.continueHelp":
+    "Nimmt das letzte Bild als Startbild für das nächste Video und setzt den Prompt wieder ein",
+  "video.fromVideo": "Letztes Bild aus Video",
+  "video.fromVideoHelp":
+    "Öffnet den Videoordner. Auch Videos, die nicht in der Liste stehen, lassen sich so fortsetzen",
+  "video.continued":
+    "Das letzte Bild steht jetzt rechts als Startbild, der Prompt unten im Eingabefeld. Beschreibe dort, wie es weitergeht.",
+  "video.continuedNoPrompt":
+    "Das letzte Bild steht jetzt rechts als Startbild. Zu diesem Video ist kein Prompt gespeichert.",
   "create.hide": "Aus der Liste entfernen, die Datei bleibt",
   "create.clear": "Verlauf leeren",
   "video.clearTitle": "Videoverlauf leeren?",
@@ -438,6 +448,7 @@ const de: Record<string, string> = {
     "Es entsteht gerade ein Bild oder Video. Warte, bis es fertig ist, oder brich es ab.",
   "error.media_failed": "Die Engine hat abgebrochen. Mehr dazu steht im Engine-Protokoll.",
   "error.media_not_found": "Diese Datei gibt es nicht mehr.",
+  "error.frame_unreadable": "Das letzte Bild des Videos ließ sich nicht lesen.",
   "error.image_missing":
     "Ein vorgegebenes Bild gibt es nicht mehr. Wähle ein neues oder entferne es.",
   "error.input_unavailable":

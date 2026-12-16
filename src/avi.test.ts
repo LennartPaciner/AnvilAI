@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAvi } from "./avi";
+import { lastFrame, parseAvi } from "./avi";
 
 const u16 = (n: number) => [n & 255, (n >> 8) & 255];
 const u32 = (n: number) => [...u16(n & 0xffff), ...u16(n >>> 16)];
@@ -33,6 +33,13 @@ describe("AVI", () => {
       [0xff, 0xd8, 2, 3],
     ]);
     expect(clip.audio).toBeNull();
+  });
+
+  it("liefert das letzte Bild, auch wenn danach noch Ton kommt", () => {
+    const frames = [chunk("00dc", [0xff, 0xd8, 1]), chunk("00dc", [0xff, 0xd8, 2])];
+    expect([...lastFrame(avi([...frames, chunk("01wb", [0, 0, 0, 0])], true))]).toEqual([
+      0xff, 0xd8, 2,
+    ]);
   });
 
   it("trennt den Ton nach Kanälen", () => {

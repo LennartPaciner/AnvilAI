@@ -1,4 +1,4 @@
-import { ArrowUp, ImagePlus, X } from "lucide-react";
+import { ArrowUp, ImagePlus, StepForward, X } from "lucide-react";
 import { api } from "../api";
 import { fileName } from "../format";
 import { t } from "../i18n";
@@ -11,10 +11,12 @@ interface Props {
   inputs: Input[];
   choice: Choice;
   change: (choice: Partial<Choice>) => void;
+  /** Nimmt das letzte Bild eines Videos. Nur auf der Video-Seite. */
+  pickVideo: (() => void) | null;
 }
 
 /** Bilder vorgeben: beim Video das Startbild, beim Bild eine oder mehrere Referenzen. */
-export function ReferenceField({ kind, inputs, choice, change }: Props) {
+export function ReferenceField({ kind, inputs, choice, change, pickVideo }: Props) {
   const usable = inputs.filter((i) => i.enabled);
   const { images, mode, strength } = choice;
   if (usable.length === 0 && images.length === 0) return null;
@@ -103,6 +105,12 @@ export function ReferenceField({ kind, inputs, choice, change }: Props) {
         <button type="button" onClick={add}>
           <ImagePlus size={16} aria-hidden />
           {t(images.length > 0 ? "input.more" : "input.pick")}
+        </button>
+      )}
+      {pickVideo && (
+        <button type="button" title={t("video.fromVideoHelp")} onClick={pickVideo}>
+          <StepForward size={16} aria-hidden />
+          {t("video.fromVideo")}
         </button>
       )}
       {active?.mode === "layout" && images.length > 0 && (

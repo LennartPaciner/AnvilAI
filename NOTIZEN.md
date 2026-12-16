@@ -233,7 +233,7 @@ Was gebaut ist, steht in `DESIGN.md`, „Bild-Seite“.
 1. Warteschlange mit Varianten, weil ein Clip bei 864 × 480 schon 7 bis 9 Minuten dauert
 2. Sofortige Rückmeldung beim Start und Formatauswahl
 3. Entwurf und Endfassung, baut auf der Warteschlange auf
-4. Clip fortsetzen und hochskalieren
+4. Clip fortsetzen (gebaut) und hochskalieren
 5. Restzeit schätzen und Galerie (Galerie steht in `TODO.md`, Phase 4 und 5)
 
 „Warteschlange mit Varianten“ und „Entwurf und Endfassung“ sind unter „Ideen aus ComfyUI“ beschrieben.
@@ -281,7 +281,7 @@ Was gebaut ist, steht in `DESIGN.md`, „Bild-Seite“.
 
 ### Clip fortsetzen
 
-**Status:** vorgeschlagen, noch nicht gebaut
+**Status:** gebaut (16.12.2026), siehe `DESIGN.md`, „Video-Seite“. Das Zusammenfügen ist noch offen.
 
 **Ziel:** Ein Knopf am fertigen Video nimmt das letzte Bild als Startbild für den nächsten Clip. So entstehen längere Szenen aus kurzen Stücken.
 

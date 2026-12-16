@@ -63,6 +63,13 @@ export function parseAvi(data: ArrayBuffer): Clip {
   return { fps, frames, audio: format && readSound(view, format, sound) };
 }
 
+/** Das letzte Einzelbild als JPEG, unverändert aus der Datei. */
+export function lastFrame(data: ArrayBuffer): Uint8Array<ArrayBuffer> {
+  const frame = parseAvi(data).frames.at(-1);
+  if (!frame) throw new Error("keine Bilder");
+  return frame;
+}
+
 function readSound(view: DataView, format: AudioFormat, blocks: [number, number][]): Clip["audio"] {
   const { float, channels, rate, bytes } = format;
   if (channels < 1 || rate < 1 || bytes !== (float ? 4 : 2)) return null;

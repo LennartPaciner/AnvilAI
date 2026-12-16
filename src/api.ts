@@ -72,6 +72,13 @@ export const api = {
     listen<MediaStatus>("media-status", (e) => handler(e.payload)),
   media: (kind: MediaKind) => invoke<MediaItem[]>("list_media", { kind }),
   readMedia: (kind: MediaKind, name: string) => invoke<ArrayBuffer>("read_media", { kind, name }),
+  /** Speichert ein Einzelbild (JPEG) eines Videos und liefert den Pfad. */
+  saveFrame: (path: string, jpeg: Uint8Array) =>
+    invoke<string>("save_frame", { path, data: Array.from(jpeg) }),
+  /** Ein gewähltes Video, auch von außerhalb des Datenordners. */
+  videoItem: (path: string) => invoke<MediaItem>("video_item", { path }),
+  readVideo: (path: string) => invoke<ArrayBuffer>("read_video", { path }),
+  mediaFolder: (kind: MediaKind) => invoke<string>("media_folder", { kind }),
   showMedia: (kind: MediaKind, name: string) => invoke<void>("show_media", { kind, name }),
   openMediaFolder: (kind: MediaKind) => invoke<void>("open_media_folder", { kind }),
   /** Ein gewähltes Bild für die Vorschau. */
@@ -80,5 +87,6 @@ export const api = {
   missingFiles: (paths: string[]) => invoke<string[]>("missing_files", { paths }),
 
   pickFolder: () => open({ directory: true }),
-  pickFile: (name: string, extensions: string[]) => open({ filters: [{ name, extensions }] }),
+  pickFile: (name: string, extensions: string[], defaultPath?: string) =>
+    open({ defaultPath, filters: [{ name, extensions }] }),
 };

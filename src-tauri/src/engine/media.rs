@@ -7,6 +7,7 @@ use crate::error::{AppError, Result};
 use crate::models::Kind;
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -66,6 +67,36 @@ pub struct Item {
     path: PathBuf,
     /// Prompt, Einstellungen und Dauer. Leer, wenn die JSON-Datei fehlt.
     info: Option<Value>,
+}
+
+impl Item {
+    fn new(path: &Path) -> Self {
+        Self {
+            path: path.into(),
+            name: path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into(),
+            info: std::fs::read_to_string(path.with_extension("json"))
+                .ok()
+                .and_then(|t| serde_json::from_str(&t).ok()),
+        }
+    }
+
+    /// Ein vom User gewähltes Video, auch von außerhalb des Datenordners.
+    pub fn video(path: &Path) -> Result<Self> {
+        if !path.is_file() {
+            return Err(AppError::new("media_not_found", path.display()));
+        }
+        if !path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("avi"))
+        {
+            return Err(AppError::new("frame_unreadable", path.display()));
+        }
+        Ok(Self::new(path))
+    }
 }
 
 /// Unterordner, Anfang des Dateinamens und Endung. Nach der Endung wählt die Engine das Format.
@@ -305,20 +336,29 @@ impl Jobs {
             .collect();
         files.sort();
         files.reverse();
-        Ok(files
-            .iter()
-            .map(|path| Item {
-                path: path.clone(),
-                name: path
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into(),
-                info: std::fs::read_to_string(path.with_extension("json"))
-                    .ok()
-                    .and_then(|t| serde_json::from_str(&t).ok()),
-            })
-            .collect())
+        Ok(files.iter().map(|path| Item::new(path)).collect())
+    }
+
+    /// Speichert ein Einzelbild (JPEG) eines fertigen Videos, damit es das nächste beginnen kann.
+    /// Je Video eine Datei, ein zweiter Aufruf ersetzt sie.
+    pub fn save_frame(&self, video: &Path, jpeg: &[u8]) -> Result<PathBuf> {
+        Item::video(video)?;
+        if !jpeg.starts_with(&[0xff, 0xd8]) {
+            return Err(AppError::new("frame_unreadable", video.display()));
+        }
+        let dir = self.dir.join("frames");
+        std::fs::create_dir_all(&dir)?;
+        let mut name = video.file_stem().unwrap_or_default().to_os_string();
+        if video.parent() != Some(&self.folder(Kind::Video)?) {
+            // Dateien aus anderen Ordnern können gleich heißen.
+            let mut hash = DefaultHasher::new();
+            video.hash(&mut hash);
+            name.push(format!("-{:016x}", hash.finish()));
+        }
+        name.push(".jpg");
+        let file = dir.join(name);
+        std::fs::write(&file, jpeg)?;
+        Ok(file)
     }
 
     /// Nimmt nur Namen aus dem eigenen Ordner an, keine Pfade.
@@ -389,6 +429,38 @@ mod tests {
         assert!(jobs.path(Kind::Video, &list[0].name).is_ok());
         let outside = jobs.path(Kind::Video, "../media.log").unwrap_err();
         assert_eq!(outside.code, "media_not_found");
+    }
+
+    #[test]
+    fn frame_of_a_video_is_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let jobs = jobs(dir.path());
+        run(&jobs, "Set-Content $out x").unwrap();
+        let name = finished(&jobs, Kind::Video).file.unwrap();
+        let jpeg = [0xff, 0xd8, 1, 2];
+        let video = jobs.path(Kind::Video, &name).unwrap();
+        let path = jobs.save_frame(&video, &jpeg).unwrap();
+        assert!(path.starts_with(dir.path().join("frames")));
+        assert_eq!(path.extension().unwrap(), "jpg");
+        assert_eq!(std::fs::read(&path).unwrap(), jpeg);
+        assert_eq!(jobs.save_frame(&video, &jpeg).unwrap(), path);
+        // Das Einzelbild taucht in keiner Liste auf.
+        assert_eq!(jobs.list(Kind::Video).unwrap().len(), 1);
+        assert!(jobs.list(Kind::Image).unwrap().is_empty());
+        let code = |video: &Path, data: &[u8]| jobs.save_frame(video, data).unwrap_err().code;
+        assert_eq!(code(&video, b"text"), "frame_unreadable");
+        assert_eq!(code(&dir.path().join("weg.avi"), &jpeg), "media_not_found");
+        assert_eq!(
+            code(&dir.path().join("media.log"), &jpeg),
+            "frame_unreadable"
+        );
+
+        // Videos aus anderen Ordnern gehen auch, gleiche Namen kommen sich nicht in die Quere.
+        let other = dir.path().join(&name);
+        std::fs::write(&other, "x").unwrap();
+        std::fs::write(other.with_extension("json"), r#"{"prompt":"Alt"}"#).unwrap();
+        assert_eq!(Item::video(&other).unwrap().info.unwrap()["prompt"], "Alt");
+        assert_ne!(jobs.save_frame(&other, &jpeg).unwrap(), path);
     }
 
     #[test]
